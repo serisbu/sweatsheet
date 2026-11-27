@@ -242,11 +242,13 @@ def describe_trend(slope: float | None, steady_band_s: float = 2.0) -> str:
 # Weekly mileage jump warning
 # --------------------------------------------------------------------------
 
-def weekly_jump_warnings(weekly: Sequence[PeriodSummary],
-                         threshold: float = WEEKLY_JUMP_THRESHOLD,
-                         min_previous_miles: float = 0.0,
-                         baseline_weeks: int = 1,
-                         ) -> list[JumpWarning]:
+
+def weekly_jump_warnings(
+    weekly: Sequence[PeriodSummary],
+    threshold: float = WEEKLY_JUMP_THRESHOLD,
+    min_previous_miles: float = 0.0,
+    baseline_weeks: int = 1,
+) -> list[JumpWarning]:
     """Flag weeks whose mileage is MORE than `threshold` above their baseline.
 
     `weekly` must be consecutive weeks (summarize(..., fill_gaps=True) does
@@ -272,7 +274,7 @@ def weekly_jump_warnings(weekly: Sequence[PeriodSummary],
     warnings: list[JumpWarning] = []
     for i in range(1, len(weekly)):
         cur = weekly[i]
-        window = weekly[max(0, i - baseline_weeks): i]
+        window = weekly[max(0, i - baseline_weeks) : i]
         baseline = sum(w.total_miles for w in window) / len(window)
         if baseline <= 0 or baseline < min_previous_miles:
             continue
@@ -281,14 +283,22 @@ def weekly_jump_warnings(weekly: Sequence[PeriodSummary],
             if len(window) == 1:
                 compared_to = "more than the week before"
             else:
-                compared_to = (f"above your average of the previous "
-                               f"{len(window)} weeks")
-            msg = (f"Heads up! Week of {cur.period_start:%b} "
-                   f"{cur.period_start.day}: {cur.total_miles:.1f} mi is "
-                   f"{increase:.0%} {compared_to} "
-                   f"({baseline:.1f} mi). Big jumps in weekly mileage can "
-                   f"raise injury risk, so consider building up more gradually.")
-            warnings.append(JumpWarning(cur.period_start, baseline,
-                                        cur.total_miles, increase, msg,
-                                        len(window)))
+                compared_to = f"above your average of the previous {len(window)} weeks"
+            msg = (
+                f"Heads up! Week of {cur.period_start:%b} "
+                f"{cur.period_start.day}: {cur.total_miles:.1f} mi is "
+                f"{increase:.0%} {compared_to} "
+                f"({baseline:.1f} mi). Big jumps in weekly mileage can "
+                f"raise injury risk, so consider building up more gradually."
+            )
+            warnings.append(
+                JumpWarning(
+                    cur.period_start,
+                    baseline,
+                    cur.total_miles,
+                    increase,
+                    msg,
+                    len(window),
+                )
+            )
     return warnings
