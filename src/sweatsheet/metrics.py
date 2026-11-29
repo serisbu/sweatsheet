@@ -247,31 +247,58 @@ def weekly_jump_warnings(
     weekly: Sequence[PeriodSummary],
     threshold: float = WEEKLY_JUMP_THRESHOLD,
     min_previous_miles: float = 0.0,
+    baseline_weeks: int = 1,
 ) -> list[JumpWarning]:
-    """Flag weeks whose mileage is MORE than `threshold` above the prior week.
+    """Flag weeks whose mileage is MORE than `threshold` above their baseline.
 
     `weekly` must be consecutive weeks (summarize(..., fill_gaps=True) does
-    this). A prior week with 0 miles has no baseline, so it never warns.
-    min_previous_miles can be raised to ignore noise from very light weeks.
+    this).
+
+    baseline_weeks=1 (default): the baseline is last week's miles.
+    baseline_weeks=N: the baseline is the average of the previous N weeks
+        (fewer at the start of the data). Rest weeks count as 0 miles, so a
+        week back after a break is compared with a lowered average. This
+        stops an easy week followed by a normal week from looking like a spike.
+
+    min_previous_miles: skip weeks whose baseline is below this many miles,
+        which ignores noise from very light weeks (3 -> 4 mi is +33%).
+        The default of 0 turns it off.
+
+    A baseline of 0 miles never warns, because there is nothing to compare to.
     """
     if threshold < 0:
         raise MetricsError("threshold cannot be negative.")
+    if baseline_weeks < 1:
+        raise MetricsError("baseline_weeks must be at least 1.")
+
     warnings: list[JumpWarning] = []
-    for prev, cur in zip(weekly, weekly[1:]):
-        if prev.total_miles <= 0 or prev.total_miles < min_previous_miles:
+    for i in range(1, len(weekly)):
+        cur = weekly[i]
+        window = weekly[max(0, i - baseline_weeks) : i]
+        baseline = sum(w.total_miles for w in window) / len(window)
+        if baseline <= 0 or baseline < min_previous_miles:
             continue
-        increase = (cur.total_miles - prev.total_miles) / prev.total_miles
+        increase = (cur.total_miles - baseline) / baseline
         if increase > threshold:
+            if len(window) == 1:
+                compared_to = "more than the week before"
+            else:
+                compared_to = f"above your average of the previous {len(window)} weeks"
             msg = (
                 f"Heads up! Week of {cur.period_start:%b} "
                 f"{cur.period_start.day}: {cur.total_miles:.1f} mi is "
-                f"{increase:.0%} more than the week before "
-                f"({prev.total_miles:.1f} mi). Ramping up gradually "
+                f"{increase:.0%} {compared_to} "
+                f"({baseline:.1f} mi). Ramping up gradually "
                 f"(about {threshold:.0%} per week) helps prevent injury."
             )
             warnings.append(
                 JumpWarning(
-                    cur.period_start, prev.total_miles, cur.total_miles, increase, msg
+                    cur.period_start,
+                    baseline,
+                    cur.total_miles,
+                    increase,
+                    msg,
+                    len(window),
                 )
             )
     return warnings
