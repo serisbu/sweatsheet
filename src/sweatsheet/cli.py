@@ -69,8 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--min-previous-miles",
         type=float,
-        default=10.0,
-        help="ignore baselines below this many miles (default 10; 0 turns it off)",
+        default=0.0,
+        help="ignore baselines below this many miles (default 0: off)",
     )
     parser.add_argument(
         "--baseline-weeks",
