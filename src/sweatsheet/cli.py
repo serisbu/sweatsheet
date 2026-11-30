@@ -18,7 +18,6 @@ from .models import PeriodSummary, RunRecord
 from .parser import load_export
 
 #Settings
-LOCAL_TZ = ZoneInfo("America/New_York")   # Strava times are UTC
 CSV_COLUMNS = ["period_start", "total_miles", "run_count",
                "longest_run_miles", "avg_pace", "warning"]
 COMPARE_COLUMNS = ["date", "name", "csv_miles", "gps_miles",
@@ -53,6 +52,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--baseline-weeks", type=int, default=1,
                         help="compare with the average of this many previous "
                              "weeks (default 1: just last week)")
+    parser.add_argument("--timezone", metavar="ZONE",
+                        help="time zone for days and weeks, e.g. "
+                             "America/Los_Angeles (default: this computer's)")
     parser.add_argument("--gps", action="store_true",
                         help="also read the GPX/FIT files (slow: about a "
                              "minute for ~800 runs) to get GPS distances")
@@ -68,9 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
 # 2. Local time
 # Strava writes times in UTC. Convert them so a late-evening run lands in
 # the right day and week. Assumes all runs happen in one time zone.
-def to_local_time(
-    runs: list[RunRecord], zone: ZoneInfo | None = None
-) -> list[RunRecord]:
+def to_local_time(runs: list[RunRecord],
+                  zone: ZoneInfo | None = None) -> list[RunRecord]:
     """Move each run's start to `zone`, or to this computer's time zone."""
     local = []
     for run in runs:
@@ -216,6 +217,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--min-previous-miles cannot be negative")
     if args.baseline_weeks < 1:
         parser.error("--baseline-weeks must be at least 1")
+    zone = None   # None = this computer's time zone
+    if args.timezone:
+        try:
+            zone = ZoneInfo(args.timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            parser.error(f"unknown time zone: {args.timezone}")
     period = "month" if args.monthly else "week"
 
     # Any bad input below is printed as one 'error:' line
@@ -279,15 +286,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\nSaved {args.out}")
         if args.plot:
             label = str(args.year) if args.year else "Recent"
-            plot.plot_mileage(
-                shown,
-                args.plot,
-                period,
-                warn_weeks,
-                label,
-                args.threshold,
-                args.baseline_weeks,
-            )
+            plot.plot_mileage(shown, args.plot, period, warn_weeks, label,
+                              args.threshold, args.baseline_weeks)
             print(f"Saved {args.plot}")
     except (ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
