@@ -267,8 +267,8 @@ def weekly_jump_warnings(weekly: Sequence[PeriodSummary],
             msg = (f"Heads up! Week of {cur.period_start:%b} "
                    f"{cur.period_start.day}: {cur.total_miles:.1f} mi is "
                    f"{increase:.0%} {compared_to} "
-                   f"({baseline:.1f} mi). Ramping up gradually "
-                   f"(about {threshold:.0%} per week) helps prevent injury.")
+                   f"({baseline:.1f} mi). Big jumps in weekly mileage can "
+                   f"raise injury risk, so consider building up more gradually.")
             warnings.append(JumpWarning(cur.period_start, baseline,
                                         cur.total_miles, increase, msg,
                                         len(window)))
