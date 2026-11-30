@@ -207,7 +207,7 @@ All calculations are in metrics.py.
 
 •       Optional min\_previous\_miles ignores jumps from very light weeks (default 0, so off).
 
-•       Message format: Heads up\! Week of Jan 12: 30.0 mi is 50% more than the week before (20.0 mi). Ramping up gradually (about 10% per week) helps prevent injury.
+•       Message format: Heads up\! Week of Jan 12: 30.0 mi is 50% more than the week before (20.0 mi). Big jumps in weekly mileage can raise injury risk, so consider building up more gradually.
 
 ### Invalid input
 
