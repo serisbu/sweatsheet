@@ -10,12 +10,23 @@ matplotlib.use("Agg")  # save to a file
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
+from .metrics import WEEKLY_JUMP_THRESHOLD
 from .models import PeriodSummary
+
+
+def jump_label(threshold: float, baseline_weeks: int = 1) -> str:
+    """Legend text for jump weeks, e.g. 'Mileage jump (more than 30%)'."""
+    if baseline_weeks == 1:
+        return f"Mileage jump (more than {threshold:.0%})"
+    return (f"Mileage jump (more than {threshold:.0%} above "
+            f"{baseline_weeks}-week average)")
 
 
 def plot_mileage(periods: list[PeriodSummary], path: Path,
                  period: str = "week", warn_weeks: set | None = None,
-                 label: str = "Recent") -> None:
+                 label: str = "Recent",
+                 threshold: float = WEEKLY_JUMP_THRESHOLD,
+                 baseline_weeks: int = 1) -> None:
     """Save a bar chart of miles per week or month as a PNG."""
     warn_weeks = warn_weeks or set()
     fmt = "%b %d" if period == "week" else "%b %Y"   # "Oct 12" or "Oct 2026"
@@ -43,7 +54,7 @@ def plot_mileage(periods: list[PeriodSummary], path: Path,
         ax.legend(handles=[
             Patch(facecolor="lightgray", edgecolor="black", label="Normal week"),
             Patch(facecolor="white", edgecolor="black", hatch="//",
-                  label="Mileage jump (more than 10%)")])
+                  label=jump_label(threshold, baseline_weeks))])
     # Display max ~12 date labels so they don't overlap
     step = max(1, len(labels) // 12)
     ax.set_xticks(list(range(0, len(labels), step)), labels[::step],

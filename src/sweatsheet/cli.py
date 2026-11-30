@@ -8,7 +8,7 @@ import sys
 from dataclasses import replace
 from datetime import timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import compare, metrics, plot
 from .models import PeriodSummary, RunRecord
@@ -81,6 +81,12 @@ def build_parser() -> argparse.ArgumentParser:
         "weeks (default 1: just last week)",
     )
     parser.add_argument(
+        "--timezone",
+        metavar="ZONE",
+        help="time zone for days and weeks, e.g. "
+        "America/Los_Angeles (default: this computer's)",
+    )
+    parser.add_argument(
         "--gps",
         action="store_true",
         help="also read the GPX/FIT files (slow: about a "
@@ -101,16 +107,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 # 2. Local time
-# parser.py reads Strava's dates as they are written (UTC, no time zone
-# attached). Convert them here so a late-evening run lands in the right week.
-def to_local_time(runs: list[RunRecord]) -> list[RunRecord]:
-    """Return the runs with `start` moved to LOCAL_TZ (daylight saving aware)."""
+# Strava writes times in UTC. Convert them so a late-evening run lands in
+# the right day and week. Assumes all runs happen in one time zone.
+def to_local_time(
+    runs: list[RunRecord], zone: ZoneInfo | None = None
+) -> list[RunRecord]:
+    """Move each run's start to `zone`, or to this computer's time zone."""
     local = []
     for run in runs:
         start = run.start
         if start.tzinfo is None:  # Strava's naive time is UTC
             start = start.replace(tzinfo=timezone.utc)
-        local.append(replace(run, start=start.astimezone(LOCAL_TZ)))
+        # astimezone(None) uses the computer's zone (daylight saving aware)
+        local.append(replace(run, start=start.astimezone(zone)))
     return local
 
 
@@ -212,6 +221,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--min-previous-miles cannot be negative")
     if args.baseline_weeks < 1:
         parser.error("--baseline-weeks must be at least 1")
+    zone = None  # None = this computer's time zone
+    if args.timezone:
+        try:
+            zone = ZoneInfo(args.timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            parser.error(f"unknown time zone: {args.timezone}")
     period = "month" if args.monthly else "week"
 
     # Any bad input below is printed as one 'error:' line
@@ -229,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
         # GPS-file problems: the run is still used, with its CSV distance
         for note in result.notes:
             print(f"warning: {note}", file=sys.stderr)
-        runs = to_local_time(result.runs)
+        runs = to_local_time(result.runs, zone)
 
         # Math (from metrics.py)
         periods = metrics.summarize(runs, period)
@@ -282,7 +297,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\nSaved {args.out}")
         if args.plot:
             label = str(args.year) if args.year else "Recent"
-            plot.plot_mileage(shown, args.plot, period, warn_weeks, label)
+            plot.plot_mileage(
+                shown,
+                args.plot,
+                period,
+                warn_weeks,
+                label,
+                args.threshold,
+                args.baseline_weeks,
+            )
             print(f"Saved {args.plot}")
     except (ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
