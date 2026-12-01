@@ -2,7 +2,7 @@
 
 ## 1\. Overview
 
-**User**: Emily Michelsen, a runner who records her runs on Strava. Veronica Wu, a secondary Strava runner, is for us to check the tool on a second runner’s files.\
+**User**: Emily Michelsen, a runner who records her runs on Strava.\
 \
 **Need**: Emily wants to see her weekly and monthly mileage, her pace trend over time, and a warning when her weekly mileage jumps too fast, all from her own Strava export, in a CSV and chart she can keep, without copying numbers by hand or paying for a subscription.
 ### Program functions:
@@ -183,7 +183,7 @@ All calculations are in metrics.py.
 
 •       A week runs Monday to Sunday (ISO weeks). A month is a calendar month.
 
-•       A run belongs to the period containing the date of its start, exactly as recorded. metrics.py does not convert time zones, so the parser must supply start in the runner's local time if local weeks are wanted.
+•       A run belongs to the period containing the date of its start, exactly as given. metrics.py does not convert time zones: the command line first moves each start from UTC to the local time zone (this computer's, or \--timezone). See Section 5.
 
 •       Periods with no runs between the first and last run are included as zero-mile rows (fill\_gaps=True, the default). They can be left out with fill\_gaps=False.
 
@@ -199,13 +199,17 @@ All calculations are in metrics.py.
 
 ### Weekly mileage warning
 
-•       A week triggers a warning when its miles are **more than 10%** above the previous week's (WEEKLY\_JUMP\_THRESHOLD \= 0.10). Exactly \+10% does not warn.
+•       A week triggers a warning when its miles are **more than 30%** above its baseline (WEEKLY\_JUMP\_THRESHOLD \= 0.30). Exactly \+30% does not warn.
 
-•       20 to 30 miles (+50%) warns. 20 to 21 miles (+5%) does not. A decrease never warns.
+•       The baseline is last week's miles. With baseline\_weeks \= N (\--baseline-weeks), it is the average of the previous N weeks; rest weeks count as 0 miles.
 
-•       If the previous week has 0 miles there is no baseline, so there is no warning.
+•       20 to 30 miles (+50%) warns. 20 to 25 miles (+25%) does not. A decrease never warns.
 
-•       Optional min\_previous\_miles ignores jumps from very light weeks (default 0, so off).
+•       If the baseline is 0 miles there is nothing to compare to, so there is no warning.
+
+•       min\_previous\_miles: no warning when the baseline is below 10 miles (default 10, \--min-previous-miles). This ignores jumps from very light weeks, e.g. 5 to 8 miles (+60%).
+
+•       Why these defaults: on Emily's 246 weeks, the earlier rule (more than 10% above last week, no minimum) flagged 95 weeks (39%). More than 30% with a 10-mile minimum flags 34 weeks (14%) and still catches real jumps such as 21.8 to 34.6 miles. The settings are compared in sweep.py.
 
 •       Message format: Heads up\! Week of Jan 12: 30.0 mi is 50% more than the week before (20.0 mi). Big jumps in weekly mileage can raise injury risk, so consider building up more gradually.
 
@@ -227,11 +231,11 @@ Each of these raises MetricsError with a readable message instead of crashing:
 
 ## 5\. Command line
 
-The command line is in cli.py. It reads a Strava export, summarizes the runs with metrics.py, prints a table, and can save a CSV and a chart (plot.py).
+The command line is in cli.py. It reads a Strava export with parser.py, summarizes the runs with metrics.py, prints a table, and can save a CSV and a chart (plot.py).
 
 **Usage**
 
-sweatsheet FOLDER \[--monthly\] \[--out FILE.csv\] \[--plot FILE.png\] \[--last N\] \[--year YYYY\]
+sweatsheet FOLDER \[--monthly\] \[--out FILE.csv\] \[--plot FILE.png\] \[--last N\] \[--year YYYY\] \[--timezone ZONE\] \[--threshold X\] \[--min-previous-miles M\] \[--baseline-weeks N\] \[--gps\] \[--compare\] \[--compare-out FILE.csv\]
 
 | Option | Meaning | Default |
 | ----- | ----- | ----- |
@@ -239,30 +243,41 @@ sweatsheet FOLDER \[--monthly\] \[--out FILE.csv\] \[--plot FILE.png\] \[--last 
 | \--monthly | group by calendar month instead of week | weekly |
 | \--out FILE.csv | save every period as a CSV | not saved |
 | \--plot FILE.png | save a bar chart of miles per period | not saved |
-| \--last N | number of recent periods to print and chart | 12 |
+| \--last N | number of recent periods to print and chart (at least 1) | 12 |
 | \--year YYYY | print and chart one year instead of the recent periods | off |
+| \--timezone ZONE | time zone used to place runs into days and weeks, e.g. America/Los\_Angeles | this computer's time zone |
+| \--threshold X | warn when a week is more than this fraction above its baseline (0.30 = 30%) | 0.30 |
+| \--min-previous-miles M | no warning when the baseline is below M miles (0 turns it off) | 10 |
+| \--baseline-weeks N | baseline is the average of the previous N weeks | 1 (last week) |
+| \--gps | also read the GPX/FIT files for GPS distances (slow: about a minute for \~800 runs) | off |
+| \--compare | list each shown run's CSV distance next to its GPS distance (turns on \--gps) | off |
+| \--compare-out FILE.csv | save the CSV-vs-GPS comparison of all runs (turns on \--gps) | not saved |
 
-**Screen output:** the number of runs read; a table (Start, Miles, Runs, Longest, Pace) with \! marking mileage-jump weeks; the pace trend; and the warning messages for the periods shown. Warnings are weekly only.
+**Time zones:** Strava stores start times in UTC. sweatsheet assumes all runs happen in one time zone: this computer's time zone, or the one given with \--timezone. Runs recorded in another time zone (for example while traveling) may be counted on a different day or week.
+
+**Screen output:** the number of runs read; a table (Start, Miles, Runs, Longest, Pace) with \! marking mileage-jump weeks; the pace trend; and the warning messages for the periods shown. Warnings are weekly only. With \--compare, a table of CSV and GPS miles per run follows, with \* marking runs that differ by more than 2%, and the overall differences.
 
 **CSV columns, in order:** period\_start, total\_miles, run\_count, longest\_run\_miles, avg\_pace, warning. Every period is included, oldest first, even with \--last or \--year. warning is yes or empty.
 
-**Chart:** one bar per period, titled “Recent \- Weekly Mileage” or “\<year\> \- Weekly Mileage” (Monthly with \--monthly). Gray bars are normal weeks; white striped bars are mileage jumps. A legend explains both. Gray and stripes are used instead of color so the chart prints clearly in black and white.
+**Comparison CSV columns (\--compare-out), in order:** date, name, csv\_miles, gps\_miles, diff\_miles, diff\_percent.
+
+**Chart:** one bar per period, titled “Recent \- Weekly Mileage” or “\<year\> \- Weekly Mileage” (Monthly with \--monthly). Gray bars are normal weeks; white striped bars are mileage jumps. The legend gives the rule actually used, e.g. “Mileage jump (more than 30%)” or “Mileage jump (more than 25% above 4-week average)”. Gray and stripes are used instead of color so the chart prints clearly in black and white.
 
 **Errors**
 
 | Situation | What happens | Exit code |
 | ----- | ----- | ----- |
 | success | summary printed | 0 |
-| a bad row in activities.csv | warning: skipped line N: ...; other rows are still used | 0 |
+| a bad row in activities.csv | warning: skipped activities.csv line N ('\<run name\>'): ...; other rows are still used | 0 |
+| a GPS file is missing or has no GPS points (with \--gps) | warning: ...; the run keeps its CSV distance | 0 |
 | folder missing | error: folder not found: ... | 1 |
-| no activities.csv | error: no activities.csv in ... | 1 |
-| no runs | error: no runs found in ... | 1 |
+| no activities.csv | error: No activities.csv found in ... | 1 |
+| no runs | error: No runs found in ... | 1 |
 | \--year with no runs | error: no runs in YYYY | 1 |
-| bad option (e.g. \--last 0\) | usage message | 2 |
+| bad option (e.g. \--last 0, a negative \--threshold, \--baseline-weeks 0) | usage message | 2 |
+| unknown time zone | sweatsheet: error: unknown time zone: ... | 2 |
 
-Errors print one line to stderr, with no traceback.
-
-Time zones: under discussion (see Section 4).
+Errors print one line to stderr, with no traceback. Section 2 lists the parser's other file errors (empty file, missing columns).
 
 ## 6\. Tests
 
@@ -332,8 +347,11 @@ Time zones: under discussion (see Section 4).
 | test\_csv\_has\_right\_columns\_and\_values | CSV columns in order; a 20 mi week; a ride is ignored; pace 9:00 |
 | test\_jump\_warning\_is\_printed\_and\_saved | 20 → 30 mi prints a 50% warning and writes yes |
 | test\_monthly | \--monthly gives one January row of 50 mi |
-| test\_late\_sunday\_run\_stays\_in\_sunday\_week | Monday 2 AM UTC (Sunday 9 PM Boston) counts in Sunday’s week |
+| test\_late\_sunday\_run\_stays\_in\_sunday\_week | with \--timezone America/New\_York, Monday 2 AM UTC (Sunday 9 PM) counts in Sunday’s week |
+| test\_timezone\_utc\_keeps\_monday | with \--timezone UTC, the same run stays on Monday and starts the next week |
+| test\_unknown\_timezone\_exits\_2 | \--timezone Mars/Olympus exits 2 |
 | test\_plot\_makes\_a\_png | \--plot creates a PNG file |
+| test\_legend\_shows\_real\_threshold | the legend says 10%, 30%, or “25% above 4-week average” to match the settings |
 | test\_missing\_folder\_gives\_error | missing folder exits 1 with error: folder not found |
 | test\_no\_runs\_gives\_error | an export with only rides exits 1 |
 | test\_bad\_row\_is\_skipped | a bad row prints a warning; the other runs are still read |
