@@ -70,7 +70,7 @@ def test_run_type_ignores_spaces_but_not_case(tmp_path):
 
 
 # --------------------------------------------------------------------------
-# Tests 4 - 10: Columns with correct parsing
+# Tests 4 - 11: Columns with correct parsing
 # --------------------------------------------------------------------------
 
 def test_reads_example_row(tmp_path):
@@ -92,6 +92,13 @@ def test_distance_uses_second_column(tmp_path):
 def test_distance_falls_back_to_km(tmp_path):
     [run] = read(tmp_path, [row(km="6.5", meters="")]).runs
     assert run.distance_m == pytest.approx(6500)
+
+
+def test_distance_falls_back_to_km_when_meters_not_a_number(tmp_path):
+    result = read(tmp_path, [row(km="6.5", meters="abc")])
+    [run] = result.runs
+    assert run.distance_m == pytest.approx(6500)
+    assert result.problems == []
 
 
 def test_elapsed_time_uses_first_column(tmp_path):
@@ -120,7 +127,7 @@ def test_runs_sorted_oldest_first(tmp_path):
 
 
 # --------------------------------------------------------------------------
-# Tests 11 - 18: File/path errors stop the load
+# Tests 12 - 19: File/path errors stop the load
 # --------------------------------------------------------------------------
 
 def test_not_a_folder(tmp_path):
@@ -187,7 +194,7 @@ def test_header_only_has_no_runs(tmp_path):
 
 
 # --------------------------------------------------------------------------
-# Tests 19 - 23: Entry error: a bad row is skipped with error message
+# Tests 20 - 24: Entry error: a bad row is skipped with error message
 # --------------------------------------------------------------------------
 
 def test_bad_date(tmp_path):
@@ -239,7 +246,7 @@ def test_zero_distance_run_is_kept(tmp_path):
 
 
 # --------------------------------------------------------------------------
-# Tests 24 - 26: Minor errors: Ignored silently
+# Tests 25 - 27: Minor errors: Ignored silently
 # --------------------------------------------------------------------------
 
 def test_blank_lines_ignored(tmp_path):
@@ -265,7 +272,7 @@ def test_bom_header(tmp_path):
 
 
 # --------------------------------------------------------------------------
-# Tests 27 - 28: Date/time value helpers
+# Tests 28 - 29: Date/time value helpers
 # --------------------------------------------------------------------------
 
 def test_parse_strava_date_single_digit_day_and_pm():
