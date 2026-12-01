@@ -18,6 +18,7 @@ import pytest
 from sweatsheet import cli, gps, parser, compare
 from sweatsheet.models import MetricsError, RunRecord
 from sweatsheet.gps import NoGpsError, UnsupportedTrackError
+from sweatsheet.models import MetricsError, RunRecord
 
 MILE = 1609.344
 T0 = datetime(2026, 1, 5, 12, 0, tzinfo=timezone.utc)
@@ -26,23 +27,28 @@ THREE_POINT_M = 2223.9
 
 requires_fit = pytest.mark.skipif(
     importlib.util.find_spec("garmin_fit_sdk") is None,
-    reason="garmin-fit-sdk is not installed")
+    reason="garmin-fit-sdk is not installed",
+)
 
 
 # --------------------------------------------------------------------------
 # Building test files
 # --------------------------------------------------------------------------
 
-THREE = [(0.0, 0.00, "2026-01-05T12:00:00Z"),
-         (0.0, 0.01, "2026-01-05T12:10:00Z"),
-         (0.0, 0.02, "2026-01-05T12:20:00Z")]
+THREE = [
+    (0.0, 0.00, "2026-01-05T12:00:00Z"),
+    (0.0, 0.01, "2026-01-05T12:10:00Z"),
+    (0.0, 0.02, "2026-01-05T12:20:00Z"),
+]
 
 
 def gpx_bytes(*segments):
     """A Strava-style GPX file. Each segment is a list of (lat, lon, time|None)."""
-    out = ['<?xml version="1.0" encoding="UTF-8"?>',
-           '<gpx creator="test" version="1.1" '
-           'xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Run</name>']
+    out = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<gpx creator="test" version="1.1" '
+        'xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Run</name>',
+    ]
     for seg in segments:
         out.append("<trkseg>")
         for lat, lon, when in seg:
@@ -53,8 +59,24 @@ def gpx_bytes(*segments):
     return "".join(out).encode()
 
 
-_CRC = [0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401,
-        0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400]
+_CRC = [
+    0x0000,
+    0xCC01,
+    0xD801,
+    0x1400,
+    0xF001,
+    0x3C00,
+    0x2800,
+    0xE401,
+    0xA001,
+    0x6C00,
+    0x7800,
+    0xB401,
+    0x5000,
+    0x9C01,
+    0x8801,
+    0x4400,
+]
 _FIT_EPOCH = datetime(1989, 12, 31, tzinfo=timezone.utc)
 _INVALID_SINT32 = 0x7FFFFFFF
 
@@ -82,16 +104,21 @@ def fit_bytes(records):
     body = b""
     # definition + data: file_id (global message 0, local type 0)
     body += struct.pack("<BBBHB", 0x40, 0, 0, 0, 4)
-    body += bytes([0, 1, 0x00,  1, 2, 0x84,  2, 2, 0x84,  4, 4, 0x86])
-    body += struct.pack("<BBHHI", 0, 4, 255, 0,
-                        int((records[0][0] - _FIT_EPOCH).total_seconds()))
+    body += bytes([0, 1, 0x00, 1, 2, 0x84, 2, 2, 0x84, 4, 4, 0x86])
+    body += struct.pack(
+        "<BBHHI", 0, 4, 255, 0, int((records[0][0] - _FIT_EPOCH).total_seconds())
+    )
     # definition: record (global message 20, local type 1)
     body += struct.pack("<BBBHB", 0x41, 0, 0, 20, 3)
-    body += bytes([253, 4, 0x86,  0, 4, 0x85,  1, 4, 0x85])
+    body += bytes([253, 4, 0x86, 0, 4, 0x85, 1, 4, 0x85])
     for when, lat, lon in records:
-        body += struct.pack("<BIii", 0x01,
-                            int((when - _FIT_EPOCH).total_seconds()),
-                            _semicircles(lat), _semicircles(lon))
+        body += struct.pack(
+            "<BIii",
+            0x01,
+            int((when - _FIT_EPOCH).total_seconds()),
+            _semicircles(lat),
+            _semicircles(lon),
+        )
     header = struct.pack("<BBHI4s", 14, 0x20, 2132, len(body), b".FIT")
     header += struct.pack("<H", _crc16(header))
     file = header + body
@@ -99,13 +126,15 @@ def fit_bytes(records):
 
 
 def three_point_fit():
-    return fit_bytes([(T0 + timedelta(minutes=10 * i), 0.0, 0.01 * i)
-                      for i in range(3)])
+    return fit_bytes(
+        [(T0 + timedelta(minutes=10 * i), 0.0, 0.01 * i) for i in range(3)]
+    )
 
 
 # --------------------------------------------------------------------------
 # GPX
 # --------------------------------------------------------------------------
+
 
 def test_three_point_gpx_distance_and_times(tmp_path):
     f = tmp_path / "run.gpx"
@@ -119,15 +148,20 @@ def test_three_point_gpx_distance_and_times(tmp_path):
 def test_gpx_segments_are_joined_in_order(tmp_path):
     # two segments (a pause): the gap between them is bridged by a straight line
     f = tmp_path / "run.gpx"
-    f.write_bytes(gpx_bytes([(0, 0.00, None), (0, 0.01, None)],
-                            [(0, 0.02, None), (0, 0.03, None)]))
+    f.write_bytes(
+        gpx_bytes(
+            [(0, 0.00, None), (0, 0.01, None)], [(0, 0.02, None), (0, 0.03, None)]
+        )
+    )
     assert gps.gps_distance_m(f) == pytest.approx(3 * 1111.95, rel=1e-3)
 
 
 def test_gpx_without_namespace_or_times(tmp_path):
     f = tmp_path / "run.gpx"
-    f.write_bytes(b'<gpx><trk><trkseg><trkpt lat="0" lon="0"/>'
-                  b'<trkpt lat="0" lon="0.01"/></trkseg></trk></gpx>')
+    f.write_bytes(
+        b'<gpx><trk><trkseg><trkpt lat="0" lon="0"/>'
+        b'<trkpt lat="0" lon="0.01"/></trkseg></trk></gpx>'
+    )
     points = gps.read_track(f)
     assert [p.time for p in points] == [None, None]
     assert gps.gps_distance_m(f) == pytest.approx(1111.95, rel=1e-3)
@@ -197,7 +231,7 @@ def test_damaged_gz_gives_clear_error(tmp_path):
     with pytest.raises(MetricsError, match="could not be unzipped"):
         gps.read_track(f)
     g = tmp_path / "cut.gpx.gz"
-    g.write_bytes(gzip.compress(gpx_bytes(THREE))[:-20])   # cut off
+    g.write_bytes(gzip.compress(gpx_bytes(THREE))[:-20])  # cut off
     with pytest.raises(MetricsError, match="could not be unzipped"):
         gps.read_track(g)
 
@@ -205,7 +239,7 @@ def test_damaged_gz_gives_clear_error(tmp_path):
 def test_unsupported_file_types(tmp_path):
     for name in ("run.tcx", "run.tcx.gz", "run"):
         with pytest.raises(UnsupportedTrackError) as info:
-            gps.read_track(tmp_path / name)      # type is checked before reading
+            gps.read_track(tmp_path / name)  # type is checked before reading
         assert "not supported" in str(info.value)
     with pytest.raises(UnsupportedTrackError) as info:
         gps.read_track(tmp_path / "run.tcx.gz")
@@ -221,6 +255,7 @@ def test_missing_file(tmp_path):
 # FIT
 # --------------------------------------------------------------------------
 
+
 @requires_fit
 def test_three_point_fit_matches_gpx(tmp_path):
     # Regression guard: calling Decoder.read() after check_integrity() on the
@@ -231,7 +266,7 @@ def test_three_point_fit_matches_gpx(tmp_path):
     points = gps.read_track(f)
     assert len(points) == 3
     assert points[2].lat == pytest.approx(0.0, abs=1e-6)
-    assert points[2].lon == pytest.approx(0.02, abs=1e-6)    # semicircles -> degrees
+    assert points[2].lon == pytest.approx(0.02, abs=1e-6)  # semicircles -> degrees
     assert points[0].time == T0
 
 
@@ -245,9 +280,15 @@ def test_fit_gz_is_read(tmp_path):
 @requires_fit
 def test_fit_samples_without_a_fix_are_skipped(tmp_path):
     f = tmp_path / "run.fit"
-    f.write_bytes(fit_bytes([(T0, 0.0, 0.0),
-                             (T0 + timedelta(minutes=5), None, None),
-                             (T0 + timedelta(minutes=10), 0.0, 0.01)]))
+    f.write_bytes(
+        fit_bytes(
+            [
+                (T0, 0.0, 0.0),
+                (T0 + timedelta(minutes=5), None, None),
+                (T0 + timedelta(minutes=10), 0.0, 0.01),
+            ]
+        )
+    )
     assert len(gps.read_track(f)) == 2
     assert gps.gps_distance_m(f) == pytest.approx(1111.95, rel=1e-3)
 
@@ -255,19 +296,27 @@ def test_fit_samples_without_a_fix_are_skipped(tmp_path):
 @requires_fit
 def test_fit_without_any_gps_means_no_gps(tmp_path):
     f = tmp_path / "treadmill.fit"
-    f.write_bytes(fit_bytes([(T0, None, None),
-                             (T0 + timedelta(minutes=5), None, None)]))
+    f.write_bytes(
+        fit_bytes([(T0, None, None), (T0 + timedelta(minutes=5), None, None)])
+    )
     with pytest.raises(NoGpsError):
         gps.read_track(f)
 
 
 @requires_fit
-@pytest.mark.parametrize("label, make, message", [
-    ("truncated", lambda d: d[:-30], "damaged"),
-    ("bit flipped", lambda d: d[:40] + bytes([d[40] ^ 0xFF]) + d[41:], "damaged"),
-    ("not a fit file", lambda d: b"hello, this is not a FIT file", "not a FIT file"),
-    ("empty", lambda d: b"", "is empty"),
-])
+@pytest.mark.parametrize(
+    "label, make, message",
+    [
+        ("truncated", lambda d: d[:-30], "damaged"),
+        ("bit flipped", lambda d: d[:40] + bytes([d[40] ^ 0xFF]) + d[41:], "damaged"),
+        (
+            "not a fit file",
+            lambda d: b"hello, this is not a FIT file",
+            "not a FIT file",
+        ),
+        ("empty", lambda d: b"", "is empty"),
+    ],
+)
 def test_bad_fit_files_give_clear_errors(tmp_path, label, make, message):
     f = tmp_path / "bad.fit"
     f.write_bytes(make(three_point_fit()))
@@ -277,7 +326,7 @@ def test_bad_fit_files_give_clear_errors(tmp_path, label, make, message):
 
 
 def test_fit_without_the_library_is_reported_not_crashed(tmp_path, monkeypatch):
-    monkeypatch.setitem(sys.modules, "garmin_fit_sdk", None)   # makes the import fail
+    monkeypatch.setitem(sys.modules, "garmin_fit_sdk", None)  # makes the import fail
     f = tmp_path / "run.fit"
     f.write_bytes(b"whatever")
     with pytest.raises(UnsupportedTrackError) as info:
@@ -289,12 +338,13 @@ def test_fit_without_the_library_is_reported_not_crashed(tmp_path, monkeypatch):
 # RunRecord.gps_distance_m
 # --------------------------------------------------------------------------
 
+
 def test_gps_distance_defaults_to_none_and_converts_to_miles():
     run = RunRecord(T0, 1000, 600)
     assert run.gps_distance_m is None and run.gps_distance_miles is None
     run = RunRecord(T0, 1000, 600, gps_distance_m=MILE)
     assert run.gps_distance_miles == pytest.approx(1.0)
-    assert run.distance_m == 1000          # the CSV distance is untouched
+    assert run.distance_m == 1000  # the CSV distance is untouched
 
 
 def test_bad_gps_distance_is_rejected():
@@ -308,8 +358,16 @@ def test_bad_gps_distance_is_rejected():
 # The loader: parser.load_export fills in gps_distance_m
 # --------------------------------------------------------------------------
 
-HEADER = ["Activity Date", "Activity Name", "Activity Type", "Elapsed Time",
-          "Distance", "Filename", "Elapsed Time", "Distance"]
+HEADER = [
+    "Activity Date",
+    "Activity Name",
+    "Activity Type",
+    "Elapsed Time",
+    "Distance",
+    "Filename",
+    "Elapsed Time",
+    "Distance",
+]
 
 
 def make_export(folder, rows, files=None, header=HEADER):
@@ -324,8 +382,18 @@ def make_export(folder, rows, files=None, header=HEADER):
         writer.writerow(header)
         for when, name, kind, miles, filename in rows:
             secs, meters = round(miles * 9 * 60), miles * MILE
-            writer.writerow([when, name, kind, secs, f"{meters / 1000:.3f}",
-                             filename, secs, f"{meters:.1f}"])
+            writer.writerow(
+                [
+                    when,
+                    name,
+                    kind,
+                    secs,
+                    f"{meters / 1000:.3f}",
+                    filename,
+                    secs,
+                    f"{meters:.1f}",
+                ]
+            )
     for rel, data in (files or {}).items():
         target = folder / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -333,26 +401,33 @@ def make_export(folder, rows, files=None, header=HEADER):
     return folder
 
 
-D1, D2, D3 = ("Jan 5, 2026, 12:00:00 PM", "Jan 6, 2026, 12:00:00 PM",
-              "Jan 7, 2026, 12:00:00 PM")
+D1, D2, D3 = (
+    "Jan 5, 2026, 12:00:00 PM",
+    "Jan 6, 2026, 12:00:00 PM",
+    "Jan 7, 2026, 12:00:00 PM",
+)
 
 
 def test_csv_distance_is_kept_and_gps_distance_is_added(tmp_path):
-    export = make_export(tmp_path / "e",
-                         [(D1, "Morning Run", "Run", 1.5, "activities/1.gpx")],
-                         {"activities/1.gpx": gpx_bytes(THREE)})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Morning Run", "Run", 1.5, "activities/1.gpx")],
+        {"activities/1.gpx": gpx_bytes(THREE)},
+    )
     result = parser.load_export(export)
     run = result.runs[0]
-    assert run.distance_m == pytest.approx(1.5 * MILE, abs=0.1)     # from the CSV
+    assert run.distance_m == pytest.approx(1.5 * MILE, abs=0.1)  # from the CSV
     assert run.gps_distance_m == pytest.approx(THREE_POINT_M, rel=1e-3)  # haversine
     assert run.source == "csv" and result.notes == [] and result.problems == []
 
 
 @requires_fit
 def test_fit_gz_file_is_used_by_the_loader(tmp_path):
-    export = make_export(tmp_path / "e",
-                         [(D1, "Run", "Run", 1.5, "activities/1.fit.gz")],
-                         {"activities/1.fit.gz": gzip.compress(three_point_fit())})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Run", "Run", 1.5, "activities/1.fit.gz")],
+        {"activities/1.fit.gz": gzip.compress(three_point_fit())},
+    )
     run = parser.load_export(export).runs[0]
     assert run.gps_distance_m == pytest.approx(THREE_POINT_M, rel=1e-3)
 
@@ -364,9 +439,11 @@ def test_run_without_a_filename_is_not_an_error(tmp_path):
 
 
 def test_file_with_no_gps_is_not_an_error(tmp_path):
-    export = make_export(tmp_path / "e",
-                         [(D1, "Treadmill", "Run", 3, "activities/1.gpx")],
-                         {"activities/1.gpx": gpx_bytes([])})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Treadmill", "Run", 3, "activities/1.gpx")],
+        {"activities/1.gpx": gpx_bytes([])},
+    )
     result = parser.load_export(export)
     assert result.runs[0].gps_distance_m is None and result.notes == []
 
@@ -374,18 +451,24 @@ def test_file_with_no_gps_is_not_an_error(tmp_path):
 @requires_fit
 def test_indoor_fit_is_not_an_error(tmp_path):
     indoor = fit_bytes([(T0, None, None), (T0 + timedelta(minutes=5), None, None)])
-    export = make_export(tmp_path / "e",
-                         [(D1, "Treadmill", "Run", 3, "activities/1.fit")],
-                         {"activities/1.fit": indoor})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Treadmill", "Run", 3, "activities/1.fit")],
+        {"activities/1.fit": indoor},
+    )
     result = parser.load_export(export)
     assert result.runs[0].gps_distance_m is None and result.notes == []
 
 
 def test_missing_files_are_reported_once_and_runs_are_kept(tmp_path):
-    export = make_export(tmp_path / "e", [
-        (D1, "a", "Run", 3, "activities/a.fit.gz"),
-        (D2, "b", "Run", 4, "activities/b.fit.gz"),
-        (D3, "c", "Run", 5, "activities/c.gpx")])
+    export = make_export(
+        tmp_path / "e",
+        [
+            (D1, "a", "Run", 3, "activities/a.fit.gz"),
+            (D2, "b", "Run", 4, "activities/b.fit.gz"),
+            (D3, "c", "Run", 5, "activities/c.gpx"),
+        ],
+    )
     result = parser.load_export(export)
     assert [r.gps_distance_m for r in result.runs] == [None, None, None]
     assert len(result.runs) == 3
@@ -394,42 +477,66 @@ def test_missing_files_are_reported_once_and_runs_are_kept(tmp_path):
 
 
 def test_damaged_file_keeps_the_run_with_its_csv_distance(tmp_path):
-    export = make_export(tmp_path / "e", [
-        (D1, "Broken Run", "Run", 3, "activities/1.gpx"),
-        (D2, "Fine Run", "Run", 4, "activities/2.gpx")],
-        {"activities/1.gpx": b'<gpx><trk><trkseg><trkpt lat="0" lon="0">',
-         "activities/2.gpx": gpx_bytes(THREE)})
+    export = make_export(
+        tmp_path / "e",
+        [
+            (D1, "Broken Run", "Run", 3, "activities/1.gpx"),
+            (D2, "Fine Run", "Run", 4, "activities/2.gpx"),
+        ],
+        {
+            "activities/1.gpx": b'<gpx><trk><trkseg><trkpt lat="0" lon="0">',
+            "activities/2.gpx": gpx_bytes(THREE),
+        },
+    )
     result = parser.load_export(export)
     broken, fine = result.runs
     assert broken.gps_distance_m is None
     assert broken.distance_m == pytest.approx(3 * MILE, abs=0.1)
     assert fine.gps_distance_m == pytest.approx(THREE_POINT_M, rel=1e-3)
     assert len(result.notes) == 1
-    assert "Broken Run" in result.notes[0] and "using the CSV distance" in result.notes[0]
+    assert (
+        "Broken Run" in result.notes[0] and "using the CSV distance" in result.notes[0]
+    )
     assert result.problems == []
 
 
 def test_unsupported_types_are_reported_once_per_kind(tmp_path):
-    export = make_export(tmp_path / "e", [
-        (D1, "a", "Run", 3, "activities/a.tcx.gz"),
-        (D2, "b", "Run", 4, "activities/b.tcx.gz")])
+    export = make_export(
+        tmp_path / "e",
+        [
+            (D1, "a", "Run", 3, "activities/a.tcx.gz"),
+            (D2, "b", "Run", 4, "activities/b.tcx.gz"),
+        ],
+    )
     result = parser.load_export(export)
     assert len(result.runs) == 2
     assert result.notes == [
-        "2 activity file(s) were not read: '.tcx' files are not supported yet."]
+        "2 activity file(s) were not read: '.tcx' files are not supported yet."
+    ]
 
 
 def test_only_runs_have_their_files_read(tmp_path):
-    export = make_export(tmp_path / "e", [
-        (D1, "Ride", "Ride", 20, "activities/missing.fit.gz"),
-        (D2, "Run", "Run", 3, "")])
+    export = make_export(
+        tmp_path / "e",
+        [
+            (D1, "Ride", "Ride", 20, "activities/missing.fit.gz"),
+            (D2, "Run", "Run", 3, ""),
+        ],
+    )
     result = parser.load_export(export)
     assert len(result.runs) == 1 and result.notes == []
 
 
 def test_missing_filename_column_gives_one_note(tmp_path):
-    header = ["Activity Date", "Activity Name", "Activity Type", "Elapsed Time",
-              "Distance", "Elapsed Time", "Distance"]
+    header = [
+        "Activity Date",
+        "Activity Name",
+        "Activity Type",
+        "Elapsed Time",
+        "Distance",
+        "Elapsed Time",
+        "Distance",
+    ]
     folder = tmp_path / "e"
     folder.mkdir()
     with open(folder / "activities.csv", "w", newline="") as f:
@@ -442,26 +549,30 @@ def test_missing_filename_column_gives_one_note(tmp_path):
 
 
 def test_read_gps_false_opens_nothing(tmp_path):
-    export = make_export(tmp_path / "e",
-                         [(D1, "Run", "Run", 3, "activities/missing.gpx")])
+    export = make_export(
+        tmp_path / "e", [(D1, "Run", "Run", 3, "activities/missing.gpx")]
+    )
     result = parser.load_export(export, read_gps=False)
     assert result.runs[0].gps_distance_m is None and result.notes == []
 
 
 def test_file_outside_the_export_folder_is_not_read(tmp_path):
     (tmp_path / "outside.gpx").write_bytes(gpx_bytes(THREE))
-    export = make_export(tmp_path / "e",
-                         [(D1, "Run", "Run", 3, "../outside.gpx")])
+    export = make_export(tmp_path / "e", [(D1, "Run", "Run", 3, "../outside.gpx")])
     result = parser.load_export(export)
     assert result.runs[0].gps_distance_m is None
     assert len(result.notes) == 1 and "outside the export folder" in result.notes[0]
 
 
 def test_bad_csv_row_is_still_skipped_not_noted(tmp_path):
-    export = make_export(tmp_path / "e", [
-        ("not a date", "Bad", "Run", 3, "activities/1.gpx"),
-        (D1, "Good", "Run", 3, "")],
-        {"activities/1.gpx": gpx_bytes(THREE)})
+    export = make_export(
+        tmp_path / "e",
+        [
+            ("not a date", "Bad", "Run", 3, "activities/1.gpx"),
+            (D1, "Good", "Run", 3, ""),
+        ],
+        {"activities/1.gpx": gpx_bytes(THREE)},
+    )
     result = parser.load_export(export)
     assert [r.name for r in result.runs] == ["Good"]
     assert len(result.problems) == 1 and result.notes == []
@@ -471,54 +582,67 @@ def test_bad_csv_row_is_still_skipped_not_noted(tmp_path):
 # Command line
 # --------------------------------------------------------------------------
 
+
 def test_cli_warns_about_a_damaged_gps_file_but_still_succeeds(tmp_path, capsys):
-    export = make_export(tmp_path / "e",
-                         [(D1, "Broken Run", "Run", 3, "activities/1.gpx")],
-                         {"activities/1.gpx": b"<gpx>"})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Broken Run", "Run", 3, "activities/1.gpx")],
+        {"activities/1.gpx": b"<gpx>"},
+    )
     assert cli.main([str(export), "--gps"]) == 0
     captured = capsys.readouterr()
     assert "warning: " in captured.err and "using the CSV distance" in captured.err
     assert "Read 1 runs." in captured.out
-    assert "3.0" in captured.out          # the table still uses the CSV distance
+    assert "3.0" in captured.out  # the table still uses the CSV distance
 
 
 def test_gps_distance_survives_the_local_time_conversion(tmp_path):
-    export = make_export(tmp_path / "e",
-                         [(D1, "Run", "Run", 1.5, "activities/1.gpx")],
-                         {"activities/1.gpx": gpx_bytes(THREE)})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Run", "Run", 1.5, "activities/1.gpx")],
+        {"activities/1.gpx": gpx_bytes(THREE)},
+    )
     runs = cli.to_local_time(parser.load_export(export).runs)
     assert runs[0].gps_distance_m == pytest.approx(THREE_POINT_M, rel=1e-3)
 
 
 def test_files_next_to_the_csv_are_found(tmp_path):
     # The CSV says 'activities/1.gpx' but the files sit beside activities.csv
-    export = make_export(tmp_path / "activities",
-                         [(D1, "Run", "Run", 1.5, "activities/1.gpx")],
-                         {"1.gpx": gpx_bytes(THREE)})
+    export = make_export(
+        tmp_path / "activities",
+        [(D1, "Run", "Run", 1.5, "activities/1.gpx")],
+        {"1.gpx": gpx_bytes(THREE)},
+    )
     result = parser.load_export(export)
     assert result.runs[0].gps_distance_m == pytest.approx(THREE_POINT_M, rel=1e-3)
     assert result.notes == []
 
 
 def _export_with_one_gps_run(tmp_path):
-    return make_export(tmp_path / "e",
-                       [(D1, "Morning Run", "Run", 1.5, "activities/1.gpx")],
-                       {"activities/1.gpx": gpx_bytes(THREE)})
+    return make_export(
+        tmp_path / "e",
+        [(D1, "Morning Run", "Run", 1.5, "activities/1.gpx")],
+        {"activities/1.gpx": gpx_bytes(THREE)},
+    )
 
 
 def test_cli_does_not_read_gps_files_by_default(tmp_path, capsys):
     # the file is damaged, but nobody asked for GPS, so it is never opened
-    export = make_export(tmp_path / "e",
-                         [(D1, "Run", "Run", 3, "activities/1.gpx")],
-                         {"activities/1.gpx": b"<gpx>"})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Run", "Run", 3, "activities/1.gpx")],
+        {"activities/1.gpx": b"<gpx>"},
+    )
     assert cli.main([str(export)]) == 0
     assert capsys.readouterr().err == ""
 
 
 def test_gps_flag_turns_reading_on(tmp_path, capsys):
-    export = make_export(tmp_path / "e",
-                         [(D1, "Run", "Run", 3, "activities/1.gpx")],
-                         {"activities/1.gpx": b"<gpx>"})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Run", "Run", 3, "activities/1.gpx")],
+        {"activities/1.gpx": b"<gpx>"},
+    )
     assert cli.main([str(export), "--gps"]) == 0
     assert "warning: " in capsys.readouterr().err
 
@@ -529,8 +653,8 @@ def test_compare_lists_each_run(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "CSV distance vs GPS distance" in out
     assert "Morning Run" in out
-    assert "1.50" in out and "1.38" in out          # CSV miles, GPS miles
-    assert "-7.9" in out and "*" in out             # more than 2% apart
+    assert "1.50" in out and "1.38" in out  # CSV miles, GPS miles
+    assert "-7.9" in out and "*" in out  # more than 2% apart
     assert "1 runs compared, 1 differ" in out
 
 
@@ -555,19 +679,24 @@ def test_compare_out_saves_all_runs(tmp_path, capsys):
 def test_compare_only_lists_runs_in_the_shown_periods(tmp_path, capsys):
     export = make_export(
         tmp_path / "e",
-        [("Jan 5, 2026, 12:00:00 PM", "Old Run", "Run", 1.5, "activities/1.gpx"),
-         ("Mar 2, 2026, 12:00:00 PM", "New Run", "Run", 1.5, "activities/1.gpx")],
-        {"activities/1.gpx": gpx_bytes(THREE)})
+        [
+            ("Jan 5, 2026, 12:00:00 PM", "Old Run", "Run", 1.5, "activities/1.gpx"),
+            ("Mar 2, 2026, 12:00:00 PM", "New Run", "Run", 1.5, "activities/1.gpx"),
+        ],
+        {"activities/1.gpx": gpx_bytes(THREE)},
+    )
     assert cli.main([str(export), "--compare", "--last", "1"]) == 0
     out = capsys.readouterr().out
     assert "New Run" in out and "Old Run" not in out
 
 
 def test_compare_distances_skips_runs_it_cannot_compare():
-    runs = [RunRecord(T0, 1000, 600),                              # no GPS
-            RunRecord(T0, 0, 600, gps_distance_m=500),             # no CSV distance
-            RunRecord(T0, MILE, 600, gps_distance_m=MILE * 1.01),  # 1% longer
-            RunRecord(T0, MILE, 600, gps_distance_m=MILE * 0.90)]  # 10% shorter
+    runs = [
+        RunRecord(T0, 1000, 600),  # no GPS
+        RunRecord(T0, 0, 600, gps_distance_m=500),  # no CSV distance
+        RunRecord(T0, MILE, 600, gps_distance_m=MILE * 1.01),  # 1% longer
+        RunRecord(T0, MILE, 600, gps_distance_m=MILE * 0.90),
+    ]  # 10% shorter
     rows = compare.compare_distances(runs)
     assert len(rows) == 2
     assert rows[0].diff_percent == pytest.approx(1.0)

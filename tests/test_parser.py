@@ -10,19 +10,35 @@ import pytest
 from sweatsheet import parser
 from sweatsheet.models import MetricsError
 
-#-------------------------------------------------------
-# Functions for tests to emulate Strava's activities.csv 
-#-------------------------------------------------------
+# -------------------------------------------------------
+# Functions for tests to emulate Strava's activities.csv
+# -------------------------------------------------------
 
 # Sample activities.csv header
-HEADER = ["Activity Date", "Activity Name", "Activity Type", "Elapsed Time",
-          "Distance", "Elapsed Time", "Distance"]
+HEADER = [
+    "Activity Date",
+    "Activity Name",
+    "Activity Type",
+    "Elapsed Time",
+    "Distance",
+    "Elapsed Time",
+    "Distance",
+]
 DATE = "Nov 3, 2026, 12:01:22 PM"
 
-def row(date=DATE, name="Morning Run", kind="Run", elapsed="3240",
-        km="6.68", elapsed2="9999", meters="6683.6"):
+
+def row(
+    date=DATE,
+    name="Morning Run",
+    kind="Run",
+    elapsed="3240",
+    km="6.68",
+    elapsed2="9999",
+    meters="6683.6",
+):
     """Sample activities.csv row"""
     return [date, name, kind, elapsed, km, elapsed2, meters]
+
 
 def write_csv(folder, rows, header=HEADER):
     """Write folder/activities.csv and return its path."""
@@ -35,23 +51,27 @@ def write_csv(folder, rows, header=HEADER):
         writer.writerows(rows)
     return path
 
+
 def read(tmp_path, rows, header=HEADER):
     """Read the rows with read_activities_csv (no GPS)."""
     path = write_csv(tmp_path / "export", rows, header)
     return parser.read_activities_csv(path, read_gps=False)
 
+
 def load(folder):
     return parser.load_export(folder, read_gps=False)
-
 
 
 # --------------------------------------------------------------------------
 # Tests 1 - 3: Which activities count as runs
 # --------------------------------------------------------------------------
 
+
 def test_only_run_type_is_kept(tmp_path):
-    result = read(tmp_path, [row(kind="Ride"), row(kind="Run"),
-                             row(kind="Yoga"), row(kind="Walk")])
+    result = read(
+        tmp_path,
+        [row(kind="Ride"), row(kind="Run"), row(kind="Yoga"), row(kind="Walk")],
+    )
     assert len(result.runs) == 1
     assert result.problems == []
 
@@ -63,15 +83,21 @@ def test_trail_and_virtual_runs_are_skipped(tmp_path):
 
 
 def test_run_type_ignores_spaces_but_not_case(tmp_path):
-    result = read(tmp_path, [row(name="spaced", kind="  Run "),
-                             row(name="lower", kind="run"),
-                             row(name="upper", kind="RUN")])
+    result = read(
+        tmp_path,
+        [
+            row(name="spaced", kind="  Run "),
+            row(name="lower", kind="run"),
+            row(name="upper", kind="RUN"),
+        ],
+    )
     assert [r.name for r in result.runs] == ["spaced"]
 
 
 # --------------------------------------------------------------------------
 # Tests 4 - 11: Columns with correct parsing
 # --------------------------------------------------------------------------
+
 
 def test_reads_example_row(tmp_path):
     [run] = read(tmp_path, [row()]).runs
@@ -115,20 +141,27 @@ def test_thousands_separators_ignored(tmp_path):
 def test_empty_name_uses_line_number(tmp_path):
     result = read(tmp_path, [row(), row(name="", date="not a date")])
     assert result.problems == [
-        "activities.csv line 3 ('line 3'): Could not read the date 'not a date'."]
+        "activities.csv line 3 ('line 3'): Could not read the date 'not a date'."
+    ]
 
 
 def test_runs_sorted_oldest_first(tmp_path):
     folder = tmp_path / "export"
-    write_csv(folder, [row(name="b", date="Jan 9, 2026, 7:00:00 AM"),
-                       row(name="a", date="Jan 2, 2026, 7:00:00 AM"),
-                       row(name="c", date="Feb 1, 2026, 7:00:00 AM")])
+    write_csv(
+        folder,
+        [
+            row(name="b", date="Jan 9, 2026, 7:00:00 AM"),
+            row(name="a", date="Jan 2, 2026, 7:00:00 AM"),
+            row(name="c", date="Feb 1, 2026, 7:00:00 AM"),
+        ],
+    )
     assert [r.name for r in load(folder).runs] == ["a", "b", "c"]
 
 
 # --------------------------------------------------------------------------
 # Tests 12 - 19: File/path errors stop the load
 # --------------------------------------------------------------------------
+
 
 def test_not_a_folder(tmp_path):
     with pytest.raises(MetricsError, match="is not a folder"):
@@ -142,9 +175,11 @@ def test_file_instead_of_folder(tmp_path):
 
 
 def test_no_activities_csv(tmp_path):
-    with pytest.raises(MetricsError,
-                       match="No activities.csv found in .* Point sweatsheet "
-                             "at the unzipped Strava export folder"):
+    with pytest.raises(
+        MetricsError,
+        match="No activities.csv found in .* Point sweatsheet "
+        "at the unzipped Strava export folder",
+    ):
         load(tmp_path)
 
 
@@ -164,8 +199,9 @@ def test_empty_file(tmp_path):
         load(folder)
 
 
-@pytest.mark.parametrize("column", ["Activity Date", "Activity Type",
-                                    "Elapsed Time", "Distance"])
+@pytest.mark.parametrize(
+    "column", ["Activity Date", "Activity Type", "Elapsed Time", "Distance"]
+)
 def test_missing_required_column(tmp_path, column):
     header = [c for c in HEADER if c != column]
     folder = tmp_path / "export"
@@ -174,15 +210,17 @@ def test_missing_required_column(tmp_path, column):
         load(folder)
     assert str(exc.value) == (
         "activities.csv does not look like a Strava export "
-        f"(missing columns: {column}).")
+        f"(missing columns: {column})."
+    )
 
 
 def test_no_runs(tmp_path):
     folder = tmp_path / "export"
     write_csv(folder, [row(kind="Ride"), row(kind="Swim")])
-    with pytest.raises(MetricsError,
-                       match="No runs found in .* Only activities with "
-                             "Activity Type Run are counted"):
+    with pytest.raises(
+        MetricsError,
+        match="No runs found in .* Only activities with Activity Type Run are counted",
+    ):
         load(folder)
 
 
@@ -197,13 +235,16 @@ def test_header_only_has_no_runs(tmp_path):
 # Tests 20 - 24: Entry error: a bad row is skipped with error message
 # --------------------------------------------------------------------------
 
+
 def test_bad_date(tmp_path):
-    result = read(tmp_path, [row(name="Good Run"),
-                             row(date="Nov 31, 2026, 12:01:22 PM")])
+    result = read(
+        tmp_path, [row(name="Good Run"), row(date="Nov 31, 2026, 12:01:22 PM")]
+    )
     assert [r.name for r in result.runs] == ["Good Run"]
     assert result.problems == [
         "activities.csv line 3 ('Morning Run'): "
-        "Could not read the date 'Nov 31, 2026, 12:01:22 PM'."]
+        "Could not read the date 'Nov 31, 2026, 12:01:22 PM'."
+    ]
 
 
 def test_line_numbers_count_the_header(tmp_path):
@@ -213,12 +254,15 @@ def test_line_numbers_count_the_header(tmp_path):
     assert result.problems[0].startswith("activities.csv line 14 ('Morning Run'):")
 
 
-@pytest.mark.parametrize("changes", [
-    {"elapsed": ""},
-    {"elapsed": "abc"},
-    {"km": "", "meters": ""},
-    {"km": "far", "meters": "far"},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"elapsed": ""},
+        {"elapsed": "abc"},
+        {"km": "", "meters": ""},
+        {"km": "far", "meters": "far"},
+    ],
+)
 def test_missing_or_non_numeric_distance_or_time(tmp_path, changes):
     result = read(tmp_path, [row(name="Good Run"), row(**changes)])
     assert [r.name for r in result.runs] == ["Good Run"]
@@ -226,12 +270,15 @@ def test_missing_or_non_numeric_distance_or_time(tmp_path, changes):
     assert result.problems[0].endswith("distance or elapsed time is missing.")
 
 
-@pytest.mark.parametrize("changes, ending", [
-    ({"meters": "-5"}, "Run 'Morning Run': distance cannot be negative."),
-    ({"elapsed": "-60"}, "Run 'Morning Run': duration cannot be negative."),
-    ({"meters": "nan"}, "Run 'Morning Run': distance is not a valid number."),
-    ({"elapsed": "inf"}, "Run 'Morning Run': duration is not a valid number."),
-])
+@pytest.mark.parametrize(
+    "changes, ending",
+    [
+        ({"meters": "-5"}, "Run 'Morning Run': distance cannot be negative."),
+        ({"elapsed": "-60"}, "Run 'Morning Run': duration cannot be negative."),
+        ({"meters": "nan"}, "Run 'Morning Run': distance is not a valid number."),
+        ({"elapsed": "inf"}, "Run 'Morning Run': duration is not a valid number."),
+    ],
+)
 def test_negative_nan_infinite(tmp_path, changes, ending):
     result = read(tmp_path, [row(name="Good Run"), row(**changes)])
     assert [r.name for r in result.runs] == ["Good Run"]
@@ -248,6 +295,7 @@ def test_zero_distance_run_is_kept(tmp_path):
 # --------------------------------------------------------------------------
 # Tests 25 - 27: Minor errors: Ignored silently
 # --------------------------------------------------------------------------
+
 
 def test_blank_lines_ignored(tmp_path):
     result = read(tmp_path, [row(), [], ["", "  ", ""], row()])
@@ -275,9 +323,11 @@ def test_bom_header(tmp_path):
 # Tests 28 - 29: Date/time value helpers
 # --------------------------------------------------------------------------
 
+
 def test_parse_strava_date_single_digit_day_and_pm():
-    assert parser.parse_strava_date(" Jan 5, 2026, 1:02:03 PM ") == \
-        datetime(2026, 1, 5, 13, 2, 3)
+    assert parser.parse_strava_date(" Jan 5, 2026, 1:02:03 PM ") == datetime(
+        2026, 1, 5, 13, 2, 3
+    )
 
 
 def test_parse_strava_date_rejects_other_formats():
