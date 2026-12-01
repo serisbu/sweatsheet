@@ -67,7 +67,7 @@ sweatsheet FOLDER [--monthly] [--out FILE.csv] [--plot FILE.png] [--last N] [--y
 | `--year YYYY` | Print and chart one year instead of the recent periods | off |
 | `--timezone ZONE` | Time zone used to decide which day and week a run falls in, e.g. `America/Los_Angeles` | this computer's time zone |
 | `--threshold X` | Warn when a week is more than this fraction above its baseline (`0.30` = 30%) | `0.30` |
-| `--min-previous-miles M` | Don't warn when the baseline is below `M` miles, which ignores jumps from very light weeks (`0` = off) | `0` |
+| `--min-previous-miles M` | Don't warn when the baseline is below `M` miles, which ignores jumps from very light weeks (default `10`, `0` = off) | `10` |
 | `--baseline-weeks N` | Compare each week with the average of the previous `N` weeks instead of just last week | `1` |
 | `--gps` | Also read the GPX/FIT files and measure distance from GPS points (see [GPS files](#gps-files)) | off |
 | `--compare` | Print each shown run's `activities.csv` distance next to its GPS distance (turns on `--gps`) | off |
