@@ -3,8 +3,13 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from sweatsheet import metrics as m
-from sweatsheet.models import (METERS_PER_MILE, MetricsError, RunRecord, TrackPoint,
-                    format_pace)
+from sweatsheet.models import (
+    METERS_PER_MILE,
+    MetricsError,
+    RunRecord,
+    TrackPoint,
+    format_pace,
+)
 
 MILE = METERS_PER_MILE
 
@@ -22,13 +27,13 @@ def run(day: date, miles: float, minutes_per_mile: float = 9.0) -> RunRecord:
 def weekly_totals(miles_per_week, start=date(2026, 1, 5)):  # a Monday
     """One run per week with the given mileage."""
     return m.summarize(
-        [run(start + timedelta(weeks=i), mi)
-         for i, mi in enumerate(miles_per_week)],
+        [run(start + timedelta(weeks=i), mi) for i, mi in enumerate(miles_per_week)],
         period="week",
     )
 
 
 # ---------- distance accuracy & pace ----------
+
 
 def test_haversine_one_degree_at_equator():
     # 1 degree of longitude on the equator is ~111.195 km
@@ -57,22 +62,22 @@ def test_pace_exact_mile():
 
 
 def test_format_pace_rounds_and_handles_none():
-    assert format_pace(479.6) == "8:00"   # carries into the minute
+    assert format_pace(479.6) == "8:00"  # carries into the minute
     assert format_pace(None) == "--"
 
 
 # ---------- aggregation ----------
 
+
 def test_weekly_totals_counts_and_longest():
     runs = [
-        run(date(2026, 1, 5), 3),    # Mon, week 1
-        run(date(2026, 1, 8), 5),    # Thu, week 1
-        run(date(2026, 1, 11), 2),   # Sun, still week 1
+        run(date(2026, 1, 5), 3),  # Mon, week 1
+        run(date(2026, 1, 8), 5),  # Thu, week 1
+        run(date(2026, 1, 11), 2),  # Sun, still week 1
         run(date(2026, 1, 12), 10),  # Mon, week 2
     ]
     weeks = m.summarize(runs, "week")
-    assert [w.period_start for w in weeks] == [date(2026, 1, 5),
-                                               date(2026, 1, 12)]
+    assert [w.period_start for w in weeks] == [date(2026, 1, 5), date(2026, 1, 12)]
     assert weeks[0].total_miles == pytest.approx(10)
     assert weeks[0].run_count == 3
     assert weeks[0].longest_run_miles == pytest.approx(5)
@@ -81,11 +86,13 @@ def test_weekly_totals_counts_and_longest():
 
 
 def test_monthly_totals():
-    runs = [run(date(2026, 1, 30), 4), run(date(2026, 2, 2), 6),
-            run(date(2026, 2, 20), 8)]
+    runs = [
+        run(date(2026, 1, 30), 4),
+        run(date(2026, 2, 2), 6),
+        run(date(2026, 2, 20), 8),
+    ]
     months = m.summarize(runs, "month")
-    assert [x.period_start for x in months] == [date(2026, 1, 1),
-                                                date(2026, 2, 1)]
+    assert [x.period_start for x in months] == [date(2026, 1, 1), date(2026, 2, 1)]
     assert months[0].total_miles == pytest.approx(4)
     assert months[1].total_miles == pytest.approx(14)
     assert months[1].longest_run_miles == pytest.approx(8)
@@ -114,6 +121,7 @@ def test_empty_input_gives_empty_summary():
 
 
 # ---------- weekly jump warning ----------
+
 
 def test_20_to_30_warns():
     warns = m.weekly_jump_warnings(weekly_totals([20, 30]))
@@ -144,12 +152,13 @@ def test_zero_previous_week_does_not_crash_or_warn():
 
 # ---------- pace trend ----------
 
+
 def test_pace_trend_faster_slower_steady():
     def weeks(paces):
         start = date(2026, 1, 5)
         return m.summarize(
-            [run(start + timedelta(weeks=i), 5, p)
-             for i, p in enumerate(paces)], "week")
+            [run(start + timedelta(weeks=i), 5, p) for i, p in enumerate(paces)], "week"
+        )
 
     faster = m.pace_trend_slope(weeks([10, 9.5, 9, 8.5]))
     slower = m.pace_trend_slope(weeks([8.5, 9, 9.5, 10]))
@@ -165,14 +174,17 @@ def test_pace_trend_faster_slower_steady():
 
 def test_rolling_pace_window():
     start = date(2026, 1, 5)
-    ws = m.summarize([run(start + timedelta(weeks=i), 5, p)
-                      for i, p in enumerate([10, 9, 8])], "week")
+    ws = m.summarize(
+        [run(start + timedelta(weeks=i), 5, p) for i, p in enumerate([10, 9, 8])],
+        "week",
+    )
     rolled = m.rolling_pace(ws, window=2)
     assert rolled[0] == pytest.approx(600)
     assert rolled[2] == pytest.approx((540 + 480) / 2)
 
 
 # ---------- fault tolerance: clear errors, no crashes ----------
+
 
 def test_single_trackpoint_gives_clear_error():
     with pytest.raises(MetricsError, match="at least 2"):
@@ -192,8 +204,9 @@ def test_missing_timestamps_gives_clear_error():
 def test_backwards_timestamps_give_clear_error():
     t = datetime(2026, 1, 5, 7, 0)
     with pytest.raises(MetricsError, match="forward"):
-        m.run_from_track([TrackPoint(0, 0, t),
-                          TrackPoint(0, 0.01, t - timedelta(seconds=5))])
+        m.run_from_track(
+            [TrackPoint(0, 0, t), TrackPoint(0, 0.01, t - timedelta(seconds=5))]
+        )
 
 
 def test_bad_coordinates_give_clear_error():

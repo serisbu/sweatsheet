@@ -27,9 +27,11 @@ class MetricsError(ValueError):
 # Parser output
 # --------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class TrackPoint:
     """One GPS sample from a GPX file."""
+
     lat: float
     lon: float
     time: datetime | None = None
@@ -51,6 +53,7 @@ class RunRecord:
                 distance_m (the number Strava wrote in activities.csv) so the
                 two can be compared; nothing uses it for totals yet.
     """
+
     start: datetime
     distance_m: float
     duration_s: float
@@ -61,17 +64,14 @@ class RunRecord:
     def __post_init__(self) -> None:
         if not isinstance(self.start, datetime):
             raise MetricsError(f"Run '{self.name}': start must be a datetime.")
-        checks = [("distance", self.distance_m),
-                  ("duration", self.duration_s)]
+        checks = [("distance", self.distance_m), ("duration", self.duration_s)]
         if self.gps_distance_m is not None:
             checks.append(("GPS distance", self.gps_distance_m))
         for label, value in checks:
             if not isinstance(value, (int, float)) or not math.isfinite(value):
-                raise MetricsError(
-                    f"Run '{self.name}': {label} is not a valid number.")
+                raise MetricsError(f"Run '{self.name}': {label} is not a valid number.")
             if value < 0:
-                raise MetricsError(
-                    f"Run '{self.name}': {label} cannot be negative.")
+                raise MetricsError(f"Run '{self.name}': {label} cannot be negative.")
 
     @property
     def run_date(self) -> date:
@@ -99,6 +99,7 @@ class RunRecord:
 # Display helper (lives here because PeriodSummary uses it)
 # --------------------------------------------------------------------------
 
+
 def format_pace(seconds_per_mile: float | None) -> str:
     """Seconds per mile -> 'm:ss' (e.g. 487.0 -> '8:07'). None -> '--'."""
     if seconds_per_mile is None or not math.isfinite(seconds_per_mile):
@@ -112,9 +113,10 @@ def format_pace(seconds_per_mile: float | None) -> str:
 # Metrics output (read by the exporter and chart code)
 # --------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class PeriodSummary:
-    period_start: date               # Monday (week) or 1st of month
+    period_start: date  # Monday (week) or 1st of month
     total_miles: float
     run_count: int
     longest_run_miles: float
@@ -130,6 +132,6 @@ class JumpWarning:
     week_start: date
     previous_miles: float
     current_miles: float
-    pct_increase: float   # 0.5 means +50%
+    pct_increase: float  # 0.5 means +50%
     message: str
-    baseline_weeks: int = 1   # how many weeks previous_miles was averaged over
+    baseline_weeks: int = 1  # how many weeks previous_miles was averaged over

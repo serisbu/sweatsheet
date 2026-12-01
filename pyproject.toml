@@ -55,5 +55,5 @@ ignore = ["E501"]
 [tool.ruff.format]
 # Use double quotes (default) and spaces for indentation
 quote-style = "double"
-indent-style = "tab"
+indent-style = "space"
 

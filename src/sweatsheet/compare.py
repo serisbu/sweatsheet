@@ -14,8 +14,8 @@ Only runs that have both distances (and a CSV distance above 0) are compared.
 from __future__ import annotations
 
 import statistics
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Iterable, Sequence
 
 from .models import METERS_PER_MILE, RunRecord
 
@@ -28,7 +28,7 @@ class DistanceComparison:
     run: RunRecord
     csv_miles: float
     gps_miles: float
-    diff_miles: float    # gps - csv
+    diff_miles: float  # gps - csv
     diff_percent: float  # relative to the CSV distance
 
     @property
@@ -38,9 +38,9 @@ class DistanceComparison:
 
 @dataclass(frozen=True)
 class ComparisonStats:
-    compared: int          # runs with both distances
-    flagged: int           # runs differing by more than FLAG_PERCENT
-    mean_percent: float    # average signed difference (bias)
+    compared: int  # runs with both distances
+    flagged: int  # runs differing by more than FLAG_PERCENT
+    mean_percent: float  # average signed difference (bias)
     median_percent: float
     largest_percent: float  # biggest difference, by size (keeps its sign)
     total_csv_miles: float
@@ -56,13 +56,15 @@ def compare_distances(runs: Iterable[RunRecord]) -> list[DistanceComparison]:
         csv_miles = run.distance_m / METERS_PER_MILE
         gps_miles = run.gps_distance_m / METERS_PER_MILE
         diff = gps_miles - csv_miles
-        rows.append(DistanceComparison(
-            run, csv_miles, gps_miles, diff, diff / csv_miles * 100))
+        rows.append(
+            DistanceComparison(run, csv_miles, gps_miles, diff, diff / csv_miles * 100)
+        )
     return rows
 
 
 def summarize_differences(
-        comparisons: Sequence[DistanceComparison]) -> ComparisonStats | None:
+    comparisons: Sequence[DistanceComparison],
+) -> ComparisonStats | None:
     """Overall numbers for a list of comparisons, or None if it is empty."""
     if not comparisons:
         return None
@@ -74,4 +76,5 @@ def summarize_differences(
         median_percent=statistics.median(percents),
         largest_percent=max(percents, key=abs),
         total_csv_miles=sum(c.csv_miles for c in comparisons),
-        total_gps_miles=sum(c.gps_miles for c in comparisons))
+        total_gps_miles=sum(c.gps_miles for c in comparisons),
+    )
