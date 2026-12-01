@@ -584,14 +584,16 @@ def test_bad_csv_row_is_still_skipped_not_noted(tmp_path):
 
 
 def test_cli_warns_about_a_damaged_gps_file_but_still_succeeds(tmp_path, capsys):
-    export = make_export(tmp_path / "e",
-                         [(D1, "Broken Run", "Run", 3, "activities/1.gpx")],
-                         {"activities/1.gpx": b"<gpx>"})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Broken Run", "Run", 3, "activities/1.gpx")],
+        {"activities/1.gpx": b"<gpx>"},
+    )
     assert cli.main([str(export), "--gps"]) == 0
     captured = capsys.readouterr()
     assert "warning: " in captured.err and "using the CSV distance" in captured.err
     assert "Read 1 runs." in captured.out
-    assert "3.0" in captured.out          # the table still uses the CSV distance
+    assert "3.0" in captured.out  # the table still uses the CSV distance
 
 
 def test_gps_distance_survives_the_local_time_conversion(tmp_path):
@@ -617,24 +619,30 @@ def test_files_next_to_the_csv_are_found(tmp_path):
 
 
 def _export_with_one_gps_run(tmp_path):
-    return make_export(tmp_path / "e",
-                       [(D1, "Morning Run", "Run", 1.5, "activities/1.gpx")],
-                       {"activities/1.gpx": gpx_bytes(THREE)})
+    return make_export(
+        tmp_path / "e",
+        [(D1, "Morning Run", "Run", 1.5, "activities/1.gpx")],
+        {"activities/1.gpx": gpx_bytes(THREE)},
+    )
 
 
 def test_cli_does_not_read_gps_files_by_default(tmp_path, capsys):
     # the file is damaged, but nobody asked for GPS, so it is never opened
-    export = make_export(tmp_path / "e",
-                         [(D1, "Run", "Run", 3, "activities/1.gpx")],
-                         {"activities/1.gpx": b"<gpx>"})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Run", "Run", 3, "activities/1.gpx")],
+        {"activities/1.gpx": b"<gpx>"},
+    )
     assert cli.main([str(export)]) == 0
     assert capsys.readouterr().err == ""
 
 
 def test_gps_flag_turns_reading_on(tmp_path, capsys):
-    export = make_export(tmp_path / "e",
-                         [(D1, "Run", "Run", 3, "activities/1.gpx")],
-                         {"activities/1.gpx": b"<gpx>"})
+    export = make_export(
+        tmp_path / "e",
+        [(D1, "Run", "Run", 3, "activities/1.gpx")],
+        {"activities/1.gpx": b"<gpx>"},
+    )
     assert cli.main([str(export), "--gps"]) == 0
     assert "warning: " in capsys.readouterr().err
 
@@ -645,8 +653,8 @@ def test_compare_lists_each_run(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "CSV distance vs GPS distance" in out
     assert "Morning Run" in out
-    assert "1.50" in out and "1.38" in out          # CSV miles, GPS miles
-    assert "-7.9" in out and "*" in out             # more than 2% apart
+    assert "1.50" in out and "1.38" in out  # CSV miles, GPS miles
+    assert "-7.9" in out and "*" in out  # more than 2% apart
     assert "1 runs compared, 1 differ" in out
 
 
@@ -671,19 +679,24 @@ def test_compare_out_saves_all_runs(tmp_path, capsys):
 def test_compare_only_lists_runs_in_the_shown_periods(tmp_path, capsys):
     export = make_export(
         tmp_path / "e",
-        [("Jan 5, 2026, 12:00:00 PM", "Old Run", "Run", 1.5, "activities/1.gpx"),
-         ("Mar 2, 2026, 12:00:00 PM", "New Run", "Run", 1.5, "activities/1.gpx")],
-        {"activities/1.gpx": gpx_bytes(THREE)})
+        [
+            ("Jan 5, 2026, 12:00:00 PM", "Old Run", "Run", 1.5, "activities/1.gpx"),
+            ("Mar 2, 2026, 12:00:00 PM", "New Run", "Run", 1.5, "activities/1.gpx"),
+        ],
+        {"activities/1.gpx": gpx_bytes(THREE)},
+    )
     assert cli.main([str(export), "--compare", "--last", "1"]) == 0
     out = capsys.readouterr().out
     assert "New Run" in out and "Old Run" not in out
 
 
 def test_compare_distances_skips_runs_it_cannot_compare():
-    runs = [RunRecord(T0, 1000, 600),                              # no GPS
-            RunRecord(T0, 0, 600, gps_distance_m=500),             # no CSV distance
-            RunRecord(T0, MILE, 600, gps_distance_m=MILE * 1.01),  # 1% longer
-            RunRecord(T0, MILE, 600, gps_distance_m=MILE * 0.90)]  # 10% shorter
+    runs = [
+        RunRecord(T0, 1000, 600),  # no GPS
+        RunRecord(T0, 0, 600, gps_distance_m=500),  # no CSV distance
+        RunRecord(T0, MILE, 600, gps_distance_m=MILE * 1.01),  # 1% longer
+        RunRecord(T0, MILE, 600, gps_distance_m=MILE * 0.90),
+    ]  # 10% shorter
     rows = compare.compare_distances(runs)
     assert len(rows) == 2
     assert rows[0].diff_percent == pytest.approx(1.0)

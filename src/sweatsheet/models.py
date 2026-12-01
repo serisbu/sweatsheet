@@ -134,4 +134,4 @@ class JumpWarning:
     current_miles: float
     pct_increase: float  # 0.5 means +50%
     message: str
-    baseline_weeks: int = 1   # how many weeks previous_miles was averaged over
+    baseline_weeks: int = 1  # how many weeks previous_miles was averaged over
