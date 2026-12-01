@@ -93,11 +93,11 @@ Shared types are in `models.py`. Distances are in **meters** and durations in **
 | duration_s | float | elapsed seconds, >= 0 |
 | source | str | e.g. "csv", "gpx" (default "unknown") |
 | name | str | activity title or file name (optional) |
-| gps_distance_m | float or None | GPS distance in meters, if read with `--gps` |
+| gps_distance_m | float or None | GPS distance in meters (haversine along the activity file's points), >= 0. None if not read (no `--gps`), the run has no file, or the file has no GPS points (e.g. an indoor run). Not used for totals, pace or warnings. |
 
-Derived: `run_date` (date of start), `distance_miles` (distance_m / 1609.344), `pace_s_per_mile` (seconds per mile, None if distance is 0).
+Derived: `run_date` (date of start), `distance_miles` (distance_m / 1609.344), `gps_distance_miles` (the same for gps_distance_m, None if it is None), `pace_s_per_mile` (seconds per mile, None if distance is 0).
 
-Validation raises MetricsError: start must be a datetime; distances and duration must be finite and not negative.
+Validation raises MetricsError: start must be a datetime; distances (including gps_distance_m when set) and duration must be finite and not negative.
 
 **PeriodSummary:** one row of the weekly or monthly summary.
 
@@ -241,8 +241,8 @@ Run with `uv run pytest`. Not listed yet: `test_gps.py` (45 tests, GPX/FIT readi
 | Test | Checks |
 | --- | --- |
 | test_20_to_30_warns | 20 → 30 mi gives one warning, +50% |
-| test_20_to_21_does_not_warn | 20 → 21 mi gives none |
-| test_exactly_at_threshold_does_not_warn | exactly at the threshold gives none |
+| test_20_to_25_does_not_warn | 20 → 25 mi (+25%, under the 30% threshold) gives none |
+| test_exactly_at_threshold_does_not_warn | 20 → 26 mi (exactly +30%) gives none |
 | test_decrease_does_not_warn | 30 → 10 mi gives none |
 | test_zero_previous_week_does_not_crash_or_warn | after a 0-mile week: no warning, no crash |
 

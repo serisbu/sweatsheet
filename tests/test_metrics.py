@@ -122,12 +122,14 @@ def test_20_to_30_warns():
     assert "50%" in warns[0].message
 
 
-def test_20_to_21_does_not_warn():
-    assert m.weekly_jump_warnings(weekly_totals([20, 21])) == []
+def test_20_to_25_does_not_warn():
+    # +25% is under the 30% threshold
+    assert m.weekly_jump_warnings(weekly_totals([20, 25])) == []
 
 
 def test_exactly_at_threshold_does_not_warn():
-    assert m.weekly_jump_warnings(weekly_totals([20, 22])) == []
+    # 20 -> 26 is exactly +30%: "more than" the threshold is needed to warn
+    assert m.weekly_jump_warnings(weekly_totals([20, 26])) == []
 
 
 def test_decrease_does_not_warn():
