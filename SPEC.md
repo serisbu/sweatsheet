@@ -330,3 +330,36 @@ Run with `uv run pytest`. Not listed yet: `test_gps.py` (45 tests, GPX/FIT readi
 | test_last_must_be_positive | `--last 0` exits 2 |
 | test_year_shows_only_that_year | `--year 2026` shows only 2026; CSV keeps every week |
 | test_year_with_no_runs_gives_error | `--year 2019` exits 1 |
+
+### Parser (test_parser.py)
+
+| Test | Checks |
+| --- | --- |
+| test_only_run_type_is_kept | Ride, Yoga and Walk are skipped with no problem |
+| test_trail_and_virtual_runs_are_skipped | Trail Run and Virtual Run are not runs |
+| test_run_type_ignores_spaces_but_not_case | `Run` with spaces around it counts; `run` and `RUN` don't |
+| test_reads_example_row | "Nov 3, 2026, 12:01:22 PM", 3240, 6683.6 → start kept as written (UTC), 6683.6 m, 3240 s, source `csv` |
+| test_distance_uses_second_column | meters column is used, not km |
+| test_distance_falls_back_to_km | empty meters → km × 1000 |
+| test_elapsed_time_uses_first_column | 1st Elapsed Time is used, not the 2nd |
+| test_thousands_separators_ignored | `1,234` → 1234 |
+| test_empty_name_uses_line_number | no name → `line N` in the message |
+| test_runs_sorted_oldest_first | runs come back oldest first |
+| test_not_a_folder | missing folder → MetricsError |
+| test_file_instead_of_folder | a file instead of a folder → MetricsError |
+| test_no_activities_csv | no activities.csv → MetricsError |
+| test_unreadable_not_utf8 | not UTF-8 → "Could not read activities.csv" |
+| test_empty_file | empty file → MetricsError |
+| test_missing_required_column | each of the 4 required columns missing → "missing columns: ..." |
+| test_no_runs | only rides → "No runs found" |
+| test_header_only_has_no_runs | header and no rows → "No runs found" |
+| test_bad_date | "Nov 31" skips the row with the full message; other runs kept |
+| test_line_numbers_count_the_header | 14th line of the file is reported as line 14 |
+| test_missing_or_non_numeric_distance_or_time | empty or non-numeric → "distance or elapsed time is missing." |
+| test_negative_nan_infinite | negative, NaN or infinite distance/duration → row skipped |
+| test_zero_distance_run_is_kept | 0 m is a valid run with no pace |
+| test_blank_lines_ignored | blank lines are skipped with no problem |
+| test_short_row_ignored | a row too short to have an Activity Type: no crash, no problem |
+| test_bom_header | a file starting with a byte-order mark still loads |
+| test_parse_strava_date_single_digit_day_and_pm | " Jan 5, 2026, 1:02:03 PM " → 13:02:03 |
+| test_parse_strava_date_rejects_other_formats | "2026-01-05" → MetricsError |
