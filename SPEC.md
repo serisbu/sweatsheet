@@ -261,7 +261,7 @@ In `cli.py`: reads the export (`parser.py`), summarizes it (`metrics.py`), print
 
 ## 6. Tests
 
-Run with `uv run pytest`. Not listed yet: `test_gps.py` (45 tests, GPX/FIT reading) and `test_warnings.py` (14 tests, warning settings).
+Run with `uv run pytest`.
 
 ### Distance and pace (test_metrics.py)
 
@@ -330,6 +330,107 @@ Run with `uv run pytest`. Not listed yet: `test_gps.py` (45 tests, GPX/FIT readi
 | test_last_must_be_positive | `--last 0` exits 2 |
 | test_year_shows_only_that_year | `--year 2026` shows only 2026; CSV keeps every week |
 | test_year_with_no_runs_gives_error | `--year 2019` exits 1 |
+
+### GPX files (test_gps.py)
+
+| Test | Checks |
+| --- | --- |
+| test_three_point_gpx_distance_and_times | 3 points: 2223.9 m; times read as UTC |
+| test_gpx_segments_are_joined_in_order | 2 segments (a pause): the gap is counted as a straight line |
+| test_gpx_without_namespace_or_times | plain `<gpx>` with no times still gives 1111.95 m |
+| test_gpx_gz_is_read | `.gpx.gz` → same 2223.9 m |
+| test_unreadable_time_is_just_none | bad `<time>` → time is None, no error |
+| test_empty_gpx_gives_clear_error | empty file → "is empty" |
+| test_malformed_gpx_gives_clear_error | cut-off XML → "not valid GPX" |
+| test_xml_that_is_not_gpx_gives_clear_error | HTML → "does not look like a GPX" |
+| test_gpx_without_points_means_no_gps | no points → NoGpsError (not a problem) |
+| test_single_point_has_no_distance | 1 point → NoGpsError, "fewer than 2" |
+| test_gpx_bad_coordinates_give_clear_errors | lat `abc` → "no valid lat/lon"; latitude 95 → "Latitude" |
+| test_damaged_gz_gives_clear_error | not gzip, or cut off → "could not be unzipped" |
+| test_unsupported_file_types | `.tcx`, `.tcx.gz`, no extension → "not supported" |
+| test_missing_file | missing file → FileNotFoundError |
+
+### FIT files
+
+Skipped if garmin-fit-sdk is not installed (except the last test).
+
+| Test | Checks |
+| --- | --- |
+| test_three_point_fit_matches_gpx | same 3 points as FIT → 2223.9 m, degrees and times correct |
+| test_fit_gz_is_read | `.fit.gz` → 2223.9 m |
+| test_fit_samples_without_a_fix_are_skipped | a sample with no GPS fix is left out |
+| test_fit_without_any_gps_means_no_gps | treadmill file → NoGpsError |
+| test_bad_fit_files_give_clear_errors | truncated, bit flipped → "damaged"; not FIT → "not a FIT file"; empty → "is empty" |
+| test_fit_without_the_library_is_reported_not_crashed | no garmin-fit-sdk → UnsupportedTrackError naming the package |
+
+### GPS distance on a run
+
+| Test | Checks |
+| --- | --- |
+| test_gps_distance_defaults_to_none_and_converts_to_miles | no GPS → None; 1609.344 m → 1.0 mi; CSV distance untouched |
+| test_bad_gps_distance_is_rejected | negative or NaN GPS distance → MetricsError |
+
+### Loading GPS files
+
+| Test | Checks |
+| --- | --- |
+| test_csv_distance_is_kept_and_gps_distance_is_added | CSV distance kept, GPS distance added, no notes |
+| test_fit_gz_file_is_used_by_the_loader | `.fit.gz` listed in Filename is read |
+| test_run_without_a_filename_is_not_an_error | empty Filename → no GPS, no note |
+| test_file_with_no_gps_is_not_an_error | GPX with no points → no GPS, no note |
+| test_indoor_fit_is_not_an_error | indoor FIT → no GPS, no note |
+| test_missing_files_are_reported_once_and_runs_are_kept | 3 missing files → 3 runs kept, 1 note |
+| test_damaged_file_keeps_the_run_with_its_csv_distance | damaged GPX → run kept with CSV distance, 1 note naming it |
+| test_unsupported_types_are_reported_once_per_kind | 2 `.tcx.gz` files → 1 note |
+| test_only_runs_have_their_files_read | a ride's missing file gives no note |
+| test_missing_filename_column_gives_one_note | no Filename column → 1 note, run kept |
+| test_read_gps_false_opens_nothing | `read_gps=False` → no GPS, no notes |
+| test_file_outside_the_export_folder_is_not_read | `../outside.gpx` → not read, 1 note |
+| test_bad_csv_row_is_still_skipped_not_noted | bad date → 1 problem, no GPS note |
+
+### GPS on the command line
+
+| Test | Checks |
+| --- | --- |
+| test_cli_warns_about_a_damaged_gps_file_but_still_succeeds | `--gps` with a damaged file: warning, exit 0, table uses the CSV distance |
+| test_gps_distance_survives_the_local_time_conversion | GPS distance kept after `--timezone` conversion |
+| test_files_next_to_the_csv_are_found | file beside activities.csv (no activities/ folder) is found |
+| test_cli_does_not_read_gps_files_by_default | without `--gps` a damaged file is never opened: no warning |
+| test_gps_flag_turns_reading_on | `--gps` reads the files |
+| test_compare_lists_each_run | `--compare`: 1.50 vs 1.38 mi, -7.9%, marked `*` |
+| test_compare_says_so_when_no_run_has_gps | no GPS runs → "No runs with GPS data to compare." |
+| test_compare_out_saves_all_runs | `--compare-out` writes the comparison CSV columns and values |
+| test_compare_only_lists_runs_in_the_shown_periods | `--last 1` lists only runs in that period |
+| test_compare_distances_skips_runs_it_cannot_compare | runs with no GPS or no CSV distance are skipped; 2% flag; mean and largest difference |
+
+### Warning settings (test_warnings.py)
+
+| Test | Checks |
+| --- | --- |
+| test_default_compares_with_last_week_only | 20 → 30 mi: baseline is last week, "more than the week before" |
+| test_trailing_average_ignores_bounce_back_after_easy_week | 20, 20, 20, 15, 20: warns with 1 week, not with a 4-week average (18.75) |
+| test_trailing_average_still_catches_a_real_ramp | 4 × 20 then 30 with 4 weeks → +50%, message says "average" |
+| test_trailing_average_uses_available_weeks_at_the_start | 4 weeks asked, 1 available: 20 → 30 warns, 20 → 21 doesn't |
+| test_trailing_average_counts_rest_weeks_as_zero | 10, 0, 15: no warning with 1 week; average 5 with 2 weeks → warns |
+| test_baseline_weeks_must_be_positive | `baseline_weeks=0` → MetricsError |
+| test_min_previous_miles_ignores_light_weeks | 3 → 4 mi warns, not with a 10-mile minimum; 20 → 30 still warns |
+| test_min_previous_miles_boundary_and_trailing_baseline | exactly 10 mi baseline still warns; minimum applies to the average |
+
+### Warning options on the command line
+
+| Test | Checks |
+| --- | --- |
+| test_cli_options_change_the_warnings | `--baseline-weeks 4`, `--threshold 0.5`, `--min-previous-miles 30` each remove the warning |
+| test_cli_rejects_bad_option_values | negative `--threshold` or `--min-previous-miles`, `--baseline-weeks 0` → exit 2 |
+
+### Settings sweep (sweep.py)
+
+| Test | Checks |
+| --- | --- |
+| test_count_grid_counts_each_combination | warning counts for each threshold, minimum and baseline |
+| test_sweep_prints_a_grid_and_marks_the_target | grid shows counts and %, `*` inside the 5–15% target |
+| test_sweep_show_lists_the_flagged_weeks | `--show` lists each flagged week with its % |
+| test_sweep_checks_its_input | missing folder → exit 1; bad options → usage error |
 
 ### Parser (test_parser.py)
 
