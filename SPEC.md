@@ -39,7 +39,7 @@ Activity Type must be exactly `Run` (surrounding spaces ignored, case matters; s
 | Activity Type | run or not |
 | Activity Name | the run's name in messages ("line N" if empty) |
 | Distance (2nd column) | distance in meters |
-| Distance (1st column) | fallback if the 2nd is empty: km × 1000 |
+| Distance (1st column) | fallback if the 2nd is empty or not a number: km × 1000 |
 | Elapsed Time (1st column) | duration in seconds, including pauses |
 | Filename | the run's GPX/FIT file (only with `--gps`) |
 
@@ -51,7 +51,7 @@ Strava repeats the Distance and Elapsed Time headers, so columns are told apart 
 
 | Situation | Message |
 | --- | --- |
-| folder missing or not a folder | folder not found: ... |
+| folder missing or not a folder | folder not found: ... (checked by the command line before reading starts) |
 | no activities.csv | No activities.csv found in ... Point sweatsheet at the unzipped Strava export folder. |
 | file can't be read (permission, not UTF-8) | Could not read activities.csv: ... |
 | file is empty | activities.csv is empty. |
@@ -341,6 +341,7 @@ Run with `uv run pytest`. Not listed yet: `test_gps.py` (45 tests, GPX/FIT readi
 | test_reads_example_row | "Nov 3, 2026, 12:01:22 PM", 3240, 6683.6 → start kept as written (UTC), 6683.6 m, 3240 s, source `csv` |
 | test_distance_uses_second_column | meters column is used, not km |
 | test_distance_falls_back_to_km | empty meters → km × 1000 |
+| test_distance_falls_back_to_km_when_meters_not_a_number | meters `abc` → km × 1000, no problem |
 | test_elapsed_time_uses_first_column | 1st Elapsed Time is used, not the 2nd |
 | test_thousands_separators_ignored | `1,234` → 1234 |
 | test_empty_name_uses_line_number | no name → `line N` in the message |
