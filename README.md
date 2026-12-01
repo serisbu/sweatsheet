@@ -54,6 +54,9 @@ To upgrade after pulling new changes, run `uv tool install --reinstall .`. To re
 uv sync
 source ./.venv/bin/activate
 ```
+
+
+
 Prefer not to build anything? From the cloned folder, run it directly with `uv run sweatsheet FOLDER ...`. uv creates a local `.venv` on first use.
 
 ## Get your data
