@@ -227,3 +227,6 @@ activities.csv
 project files/
 strava files/
 *.zip
+
+*.csv
+*.png
