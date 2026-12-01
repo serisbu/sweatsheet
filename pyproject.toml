@@ -8,16 +8,52 @@ version = "0.1.0"
 description = "Running summaries from a Strava export."
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["matplotlib>=3.8", "garmin-fit-sdk>=21"]
+dependencies = [
+    "matplotlib>=3.8",
+    "garmin-fit-sdk>=21",
+]
+
+[dependency-groups]
+build = [
+    "pyinstaller>=6.22.3",
+]
+dev = [
+    "pytest>=8",
+    "ruff>=0.17.6",
+]
+
 
 [project.scripts]
 sweatsheet = "sweatsheet.cli:main"
-
-[project.optional-dependencies]
-dev = ["pytest>=8"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+# Set the maximum line length (88 matches Black's default)
+line-length = 88
+
+# Sets the visual width of a tab to 4 spaces (used for line-length calculations)
+indent-width = 4
+
+
+[tool.ruff.lint]
+# Enable essential rule sets:
+# E, W = pycodestyle errors & warnings
+# F = Pyflakes (unused imports, undefined names)
+# I = isort (import sorting)
+# B = flake8-bugbear (common bugs & design flaws)
+# UP = pyupgrade (modernize Python syntax for your target version)
+select = ["E", "W", "F", "I", "B", "UP"]
+
+# Ignore specific rules if needed (e.g., E501 line-too-long when using the formatter)
+ignore = ["E501"]
+
+[tool.ruff.format]
+# Use double quotes (default) and spaces for indentation
+quote-style = "double"
+indent-style = "tab"
+
