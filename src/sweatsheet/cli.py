@@ -119,8 +119,6 @@ def to_local_time(
             start = start.replace(tzinfo=timezone.utc)
         # astimezone(None) uses the computer's zone (daylight saving aware)
         local.append(replace(run, start=start.astimezone(zone)))
-        # astimezone(None) uses the computer's zone (daylight saving aware)
-        local.append(replace(run, start=start.astimezone(zone)))
     return local
 
 
@@ -240,15 +238,11 @@ def main(argv: list[str] | None = None) -> int:
         want_compare = args.compare or args.compare_out is not None
         # Reading GPS files is slow, so it only happens when asked for
         result = load_export(args.folder, read_gps=args.gps or want_compare)
-        want_compare = args.compare or args.compare_out is not None
-        # Reading GPS files is slow, so it only happens when asked for
-        result = load_export(args.folder, read_gps=args.gps or want_compare)
         for problem in result.problems:
             print(f"warning: skipped {problem}", file=sys.stderr)
         # GPS-file problems: the run is still used, with its CSV distance
         for note in result.notes:
             print(f"warning: {note}", file=sys.stderr)
-        runs = to_local_time(result.runs, zone)
         runs = to_local_time(result.runs, zone)
 
         # Math (from metrics.py)
