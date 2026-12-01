@@ -24,8 +24,8 @@ from .models import (
 
 EARTH_RADIUS_M = 6371008.8  # mean Earth radius
 
-# Warn when this week is MORE than 10% above last week. Tune here only.
-WEEKLY_JUMP_THRESHOLD = 0.10
+# Warn when this week is MORE than 30% above its baseline. Tune here only.
+WEEKLY_JUMP_THRESHOLD = 0.30
 
 
 # --------------------------------------------------------------------------
