@@ -52,7 +52,7 @@ jobs:
         run: uv run pytest
 
       - name: Build executable
-        run: ./build.sh
+        run: bash ./build.sh
 
       - name: Smoke test
         run: ${{ matrix.built }} --help
