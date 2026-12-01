@@ -42,9 +42,9 @@ def build_parser() -> argparse.ArgumentParser:
                         default=metrics.WEEKLY_JUMP_THRESHOLD,
                         help="warn when a week is more than this fraction "
                              "above its baseline (0.10 = 10%%, the default)")
-    parser.add_argument("--min-previous-miles", type=float, default=0.0,
+    parser.add_argument("--min-previous-miles", type=float, default=10.0,
                         help="ignore baselines below this many miles "
-                             "(default 0: off)")
+                             "(default 10; 0 turns it off)")
     parser.add_argument("--baseline-weeks", type=int, default=1,
                         help="compare with the average of this many previous "
                              "weeks (default 1: just last week)")
