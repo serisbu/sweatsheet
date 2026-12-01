@@ -63,8 +63,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--threshold",
         type=float,
         default=metrics.WEEKLY_JUMP_THRESHOLD,
-        help="warn when a week is more than this fraction "
-        "above its baseline (0.10 = 10%%, the default)",
+        help=f"warn when a week is more than this fraction above its baseline \
+        (default {metrics.WEEKLY_JUMP_THRESHOLD} = {metrics.WEEKLY_JUMP_THRESHOLD * 100}%%)",
     )
     parser.add_argument(
         "--min-previous-miles",
