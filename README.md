@@ -12,17 +12,35 @@ Point `sweatsheet` at the unzipped export folder and it gives you weekly or mont
 - **CSV and chart export**: a full CSV of every period and a black-and-white-friendly bar chart.
 - **Forgiving input**: a bad row in `activities.csv` is skipped with a warning instead of crashing the run.
 
-## Install
-### TODO: Figure out better installation
-Requires Python 3.10 or newer.
+## Install & Build
+### Direct Installation (**User Recommended**)
+TODO: Add build with pyinstaller
 
+
+### Install with `uv` (Dev Recommended)
+- Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
+
+- Install package:
+    ```bash
+        git clone <this repo>
+        cd sweatsheet
+    ```
+#### Direct Build:
 ```bash
-git clone <this repo>
-cd sweatsheet
-pip install -e .            # add ".[dev]" to also install pytest
+uv tool install .
 ```
 
-This installs the `sweatsheet` command. Dependencies are `matplotlib` (charts) and `garmin-fit-sdk` (reading `.fit` files).
+To upgrade after pulling new changes, run `uv tool install --reinstall .`. To remove it, run `uv tool uninstall sweatsheet`.
+
+#### Build with virtual environment:
+```bash
+uv sync .
+source ./.venv/bin/activate
+```
+
+
+
+Prefer not to build anything? From the cloned folder, run it directly with `uv run sweatsheet FOLDER ...`. uv creates a local `.venv` on first use.
 
 ## Get your data
 
@@ -141,9 +159,12 @@ Distances are stored in meters and durations in seconds throughout; miles and pa
 ## Development
 
 ```bash
-pip install -e ".[dev]"
-pytest
+uv sync          # creates .venv and installs the project plus the dev group (pytest, ruff)
+uv run pytest
+uv run ruff check
 ```
+
+The `build` group (PyInstaller) is not installed by default; add it with `uv sync --group build`.
 
 The FIT-file tests are skipped automatically if `garmin-fit-sdk` is not installed.
 
