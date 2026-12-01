@@ -152,53 +152,7 @@ All in `metrics.py`.
 - Why these defaults: on Emily's 246 weeks, the earlier rule (more than 10% over last week, no minimum) flagged 95 weeks (39%). 30% with a 10-mile minimum flags 34 (14%) and still catches real jumps like 21.8 → 34.6 mi. See `sweep.py`.
 - Message: "Heads up! Week of Jan 12: 30.0 mi is 50% more than the week before (20.0 mi). Big jumps in weekly mileage can raise injury risk, so consider building up more gradually."
 
-### Duration
-
-•       Elapsed seconds from the first trackpoint's timestamp to the last one's. Paused time is included.
-
-### Pace
-
-•       Pace \= duration / distance, in seconds per mile.
-
-•       Shown as m:ss per mile, rounded to the nearest second (e.g. 487.0 s becomes 8:07). No pace is shown as \--.
-
-•       A run with zero distance has no pace (None).
-
-•       The pace of a week or month is **distance-weighted**: total time of the runs that covered distance divided by their total miles. It is not the average of the individual run paces. Example: 1 mi at 8:00 plus 3 mi at 10:00 gives 9:30, not 9:00.
-
-### Week and month
-
-•       A week runs Monday to Sunday (ISO weeks). A month is a calendar month.
-
-•       A run belongs to the period containing the date of its start, exactly as recorded. metrics.py does not convert time zones, so the parser must supply start in the runner's local time if local weeks are wanted.
-
-•       Periods with no runs between the first and last run are included as zero-mile rows (fill\_gaps=True, the default). They can be left out with fill\_gaps=False.
-
-•       Empty input gives an empty summary.
-
-### Pace trend
-
-•       The slope is a least-squares line through the pace of each period, in seconds per mile per period. Negative means getting faster, positive means getting slower. Periods without a pace are skipped; fewer than 2 periods with a pace gives no slope.
-
-•       Label: slope below \-2 s/mi per period is "getting faster", above \+2 is "getting slower", otherwise "holding steady". With no slope: "not enough data to see a pace trend yet".
-
-•       Rolling pace: the mean pace over the last N periods that had a pace (default N \= 4), aligned with the summary rows.
-
-### Weekly mileage warning
-
-•       A week triggers a warning when its miles are **more than 10%** above the previous week's (WEEKLY\_JUMP\_THRESHOLD \= 0.10). Exactly \+10% does not warn.
-
-•       20 to 30 miles (+50%) warns. 20 to 21 miles (+5%) does not. A decrease never warns.
-
-•       If the previous week has 0 miles there is no baseline, so there is no warning.
-
-•       Optional min\_previous\_miles ignores jumps from very light weeks (default 0, so off).
-
-•       Message format: Heads up\! Week of Jan 12: 30.0 mi is 50% more than the week before (20.0 mi). Big jumps in weekly mileage can raise injury risk, so consider building up more gradually.
-
-### Invalid input
-
-Each of these raises MetricsError with a readable message instead of crashing:
+**Invalid input** raises MetricsError:
 
 | Situation | Message starts with |
 | --- | --- |
