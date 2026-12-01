@@ -96,8 +96,10 @@ def test_late_sunday_run_stays_in_sunday_week(tmp_path):
 
 def test_timezone_utc_keeps_monday(tmp_path):
     # The same run in UTC stays on Monday, so it starts the next week.
-    export = make_export(tmp_path / "export",
-                         [("Jan 12, 2026, 2:00:00 AM", "Run", 5)])
+    export = make_export(
+        tmp_path / "export",
+        [("Jan 12, 2026, 2:00:00 AM", "Run", 5)],
+    )
     out = tmp_path / "weekly.csv"
     cli.main([str(export), "--timezone", "UTC", "--out", str(out)])
     assert read_rows(out)[0]["period_start"] == "2026-01-12"
@@ -114,12 +116,6 @@ def test_plot_makes_a_png(export, tmp_path):
     png = tmp_path / "weekly.png"
     assert cli.main([str(export), "--plot", str(png)]) == 0
     assert png.read_bytes().startswith(b"\x89PNG")
-
-def test_legend_shows_real_threshold():
-    assert plot.jump_label(0.10) == "Mileage jump (more than 10%)"
-    assert plot.jump_label(0.3) == "Mileage jump (more than 30%)"
-    assert plot.jump_label(0.25, 4) == ("Mileage jump (more than 25% above "
-                                        "4-week average)")
 
 
 def test_legend_shows_real_threshold():
@@ -179,4 +175,3 @@ def test_year_shows_only_that_year(tmp_path, capsys):
 def test_year_with_no_runs_gives_error(export, capsys):
     assert cli.main([str(export), "--year", "2019"]) == 1
     assert "error: no runs in 2019" in capsys.readouterr().err
-
