@@ -14,11 +14,27 @@ Point `sweatsheet` at the unzipped export folder and it gives you weekly or mont
 - **Forgiving input**: a bad row in `activities.csv` is skipped with a warning instead of crashing the run.
 
 ## Install & Build
-### Direct Installation (**User Recommended**)
-TODO: Add build with pyinstaller
+### Direct Installation (***User Recommended***)
+- Go to [the latest release](https://github.com/serisbu/sweatsheet/releases/latest)
+- Download the right version based on your OS
+- Go to your download folder and run it directly from your console:
 
+    - Windows
+        ```cmd
+        sweatsheet-windows-x86_64.exe --help
+        ```
 
-### Install with `uv` (Dev Recommended)
+    - Linux 
+        ```bash
+        sweatsheet-linux-x86_64 --help
+        ```
+
+    - MacOS
+        ```bash
+        sweatsheet-macos-arm64 --help
+        ```
+
+### Install with `uv` (Developer Recommended)
 - Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 - Install package:
@@ -38,9 +54,6 @@ To upgrade after pulling new changes, run `uv tool install --reinstall .`. To re
 uv sync
 source ./.venv/bin/activate
 ```
-
-
-
 Prefer not to build anything? From the cloned folder, run it directly with `uv run sweatsheet FOLDER ...`. uv creates a local `.venv` on first use.
 
 ## Get your data

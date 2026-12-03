@@ -312,8 +312,3 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
     return 0
-
-
-# Runs main() when this file is started from terminal
-if __name__ == "__main__":
-    sys.exit(main())
