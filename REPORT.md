@@ -15,13 +15,17 @@ Sweatsheet, a command line program that parses a Strava export and turns it into
 - **Analysis:** `metrics.py` computes haversine distance, pace, weekly and monthly totals, the pace trend and the mileage-jump warning. The shared dataclasses are in `models.py`.
 - **Output:** `cli.py` covers every option, the summary table, CSV export, error messages and exit codes. `plot.py` draws a black-and-white bar chart, and its legend states the warning rule in use. `compare.py` lists the CSV and GPS distance for each run.
 - **Tuning:** `sweep.py` counts how many weeks get warnings under each setting. We chose the defaults from its output (Section 2.1).
-- **Tests and packaging:** 140 pytest tests cover metrics, GPS reading, warnings, the parser and the CLI. The project installs with pip or uv. A GitHub Actions workflow builds standalone executables for Linux, macOS and Windows, so users don't need Python installed.
+- **Tests and packaging:** 140 pytest tests cover metrics, GPS reading, warnings, the parser and the CLI. The project installs with pip or uv. On the `release` branch, a GitHub Actions workflow builds standalone executables for Linux, macOS and Windows, so users don't need Python installed.
 
 **Left undone:**
 - **Time zones for travel.** Times are converted to one time zone (this computer's, or `--timezone`), so runs recorded while traveling may land on the wrong day. Each FIT file stores its own local time, but only 672 of 840 runs have a FIT file.
 - **Which distance is right.** We have not decided whether the CSV or GPS distance is more accurate. Totals and warnings use the CSV distance, and `--compare` gives the numbers needed to decide.
 - **Unsupported input.** `.tcx` files are not read. Only the activity type `Run` is counted, so Trail Run and Virtual Run are skipped.
 - **Averaging and rest weeks.** We think rest weeks make averaged baselines flag more weeks (Section 2.1), but we have not confirmed it.
+
+**Future work:**
+- **More activity types.** Strava also records rides, swims, walks and workouts. The parser already reads every activity's type and filters with `RUN_TYPES`, so rides and walks could get their own totals and warnings. Weight training is harder, because Strava stores only its time and heart rate, not sets, reps or weight.
+- **Per-run local time.** Use the local time stored in each FIT file, so runs recorded while traveling land on the right day.
 
 ## 2. Design decisions
 
@@ -50,7 +54,7 @@ There were three settings to choose: the **threshold** (10–30%), a **minimum b
 `parser.py` - A real Strava export has hundreds of activities, and some entries might have problems. We decided to handle problems in three levels:
 
 1. **A problem with the whole file stops the program** with one error line and exit code 1. This covers a missing folder or `activities.csv`, a file that can't be read or is empty, missing required columns, or no runs at all. A useful summary is impossible in these cases.
-2. **A bad row is skipped with a warning** This covers an invalid date, or a distance that is missing or negative. The program prints a warning with the line number and run name, for example `activities.csv line 14 ('Morning Run'): Could not read the date 'Nov 31, 2026'`. All the other runs are still used.
+2. **A bad row is skipped with a warning.** This covers an invalid date, or a distance that is missing or negative. The program prints a warning with the line number and run name, for example `activities.csv line 14 ('Morning Run'): Could not read the date 'Nov 31, 2026'`. All the other runs are still used.
 3. **A bad GPS file never drops a run.** The run keeps its CSV distance and a note is printed. Problems that would repeat for every file, such as missing files or an unsupported format, are reported once in total. Indoor runs with no GPS points produce no note.
 
 To make this possible, `load_export()` returns a `LoadResult` with three lists (`runs`, `problems`, `notes`) and prints nothing itself. The CLI decides how to show each list, and the tests check the messages directly. Values are checked in one place: `RunRecord`, which rejects negative, NaN, and infinite numbers.
@@ -83,15 +87,16 @@ The first time we ran sweatsheet with GPS reading on Emily's export, it printed 
 
 **Phat Duong — packaging and automation.**
 - Packaging: Wrote the README and reviewed SPEC.md. Set up Ruff for formatting and linting (pycodestyle, Pyflakes, isort and flake8-bugbear rules). Packaged sweatsheet as a single-file PyInstaller executable (`build.sh`).
-- Release Automation: Wrote the GitHub Actions release workflow, which runs the tests on Linux, macOS and Windows when code is merged to the `release` branch. It then builds and smoke-tests an executable for each system and publishes them as a GitHub Release, refusing any version number that is already released.
+- Release Automation: Wrote the GitHub Actions release workflow (on the `release` branch), which runs the tests on Linux, macOS and Windows when code is merged to the `release` branch. It then builds and smoke-tests an executable for each system and publishes them as a GitHub Release, refusing any version number that is already released.
 
 **Selman Eris — analytics and GPS**
 - Analytics: Wrote `metrics.py` (haversine distance, pace, weekly and monthly summaries, pace trend, the jump warning) and moved the shared dataclasses into `models.py`.
 - GPS: Wrote `gps.py` (GPX/FIT reading) and `compare.py` (`--compare`, `--compare-out`). Added the `baseline_weeks` option and `sweep.py`, whose output set the warning defaults. Wrote the tests for metrics, GPS reading and warnings.
 
 **Emily Xu — command line, charts, and user contact.**
-- Command line & Charts: Wrote `cli.py` (all options, the summary table, CSV export, error messages, exit codes) and `plot.py`. Added `--year`, `--last` and `--timezone`, made the chart legend show the actual warning rule, and set the defaults. Wrote `test_cli.py`. SPEC section 5 and its tests, and updated sections 2–4.
-- User Contact: Was the contact with our user.
+- Command line & Charts: Wrote `cli.py` (all options, the summary table, CSV export, error messages, exit codes) and `plot.py`. Added `--year`, `--last` and `--timezone`, made the chart legend show the actual warning rule, and set the `--min-previous-miles` default to 10. Wrote `test_cli.py`.
+- Spec: Started SPEC.md, wrote Section 5 and its tests, updated Sections 2–4, and rewrote the spec to be more concise.
+- User Contact: Worked with our user, collected her Strava export, and kept the real data out of the repository.
 
 **Alex Bernhardt — parsing and documentation.**
 - Parsing: Wrote `parser.py` (reading `activities.csv` with the three error levels) and `test_parser.py` (29 tests).
