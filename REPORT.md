@@ -15,7 +15,7 @@ Sweatsheet, a command line program that parses a Strava export and turns it into
 - **Analysis:** `metrics.py` computes haversine distance, pace, weekly and monthly totals, the pace trend and the mileage-jump warning. The shared dataclasses are in `models.py`.
 - **Output:** `cli.py` covers every option, the summary table, CSV export, error messages and exit codes. `plot.py` draws a black-and-white bar chart, and its legend states the warning rule in use. `compare.py` lists the CSV and GPS distance for each run.
 - **Tuning:** `sweep.py` counts how many weeks get warnings under each setting. We chose the defaults from its output (Section 2.1).
-- **Tests and packaging:** 140 pytest tests cover metrics, GPS reading, warnings, the parser and the CLI. The project installs with pip or uv. On the `release` branch, a GitHub Actions workflow builds standalone executables for Linux, macOS and Windows, so users don't need Python installed.
+- **Tests and packaging:** 140 pytest tests cover metrics, GPS reading, warnings, the parser and the CLI. The project installs with pip or uv. A GitHub Actions workflow builds standalone executables for Linux, macOS and Windows, so users don't need Python installed.
 
 **Left undone:**
 - **Time zones for travel.** Times are converted to one time zone (this computer's, or `--timezone`), so runs recorded while traveling may land on the wrong day. Each FIT file stores its own local time, but only 672 of 840 runs have a FIT file.
@@ -87,7 +87,7 @@ The first time we ran sweatsheet with GPS reading on Emily's export, it printed 
 
 **Phat Duong — packaging and automation.**
 - Packaging: Wrote the README and reviewed SPEC.md. Set up Ruff for formatting and linting (pycodestyle, Pyflakes, isort and flake8-bugbear rules). Packaged sweatsheet as a single-file PyInstaller executable (`build.sh`).
-- Release Automation: Wrote the GitHub Actions release workflow (on the `release` branch), which runs the tests on Linux, macOS and Windows when code is merged to the `release` branch. It then builds and smoke-tests an executable for each system and publishes them as a GitHub Release, refusing any version number that is already released.
+- Release Automation: Wrote the GitHub Actions release workflow, which runs the tests on Linux, macOS and Windows when code is merged to the `release` branch. It then builds and smoke-tests an executable for each system and publishes them as a GitHub Release, refusing any version number that is already released.
 
 **Selman Eris — analytics and GPS**
 - Analytics: Wrote `metrics.py` (haversine distance, pace, weekly and monthly summaries, pace trend, the jump warning) and moved the shared dataclasses into `models.py`.
